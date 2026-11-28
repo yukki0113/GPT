@@ -373,6 +373,50 @@ class NewspaperBuilderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "field size mismatch"):
                 build_from_paci(paci, RACE_KEY)
 
+    def test_cancelled_runner_keeps_bac_roster_validation_but_uses_active_field_size(self) -> None:
+        parsed = {
+            "BAC": [{
+                "race_key_raw": RACE_KEY,
+                "date_raw": TARGET_DATE,
+                "field_size": 2,
+            }],
+            "KYI": [
+                {
+                    "race_key_raw": RACE_KEY,
+                    "race_horse_key": f"{RACE_KEY}01",
+                    "horse_no": 1,
+                    "blood_registration_no": "20231001",
+                    "horse_name": "出走馬",
+                    "cancel_flag": "",
+                    "previous": [],
+                },
+                {
+                    "race_key_raw": RACE_KEY,
+                    "race_horse_key": f"{RACE_KEY}02",
+                    "horse_no": 2,
+                    "blood_registration_no": "20231002",
+                    "horse_name": "取消馬",
+                    "cancel_flag": "1",
+                    "previous": [],
+                },
+            ],
+            "CHA": [],
+            "CYB": [],
+            "ZED": [],
+            "ZKB": [],
+            "UKC": [],
+        }
+
+        bundle = build_race_bundle(
+            parsed,
+            RACE_KEY,
+            generated_at="2026-08-29T12:00:00+00:00",
+        )
+
+        self.assertEqual(bundle["race"]["field_size"], 1)
+        self.assertEqual(len(bundle["horses"]), 1)
+        self.assertEqual(bundle["horses"][0]["basic"]["horse_name"], "出走馬")
+
     def test_newspaper_builder_has_no_racenote_import(self) -> None:
         tree = ast.parse((SRC / "jrdb_newspaper_build.py").read_text(encoding="utf-8"))
         imported: list[str] = []
