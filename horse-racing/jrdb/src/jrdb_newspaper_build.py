@@ -631,14 +631,22 @@ def build_race_bundle(
     if target_date is None:
         raise ValueError(f"invalid target date: {target_date_raw!r}")
 
-    runners = [
+    all_runners = [
         row for row in parsed.get("KYI", [])
-        if _text(row.get("race_key_raw")) == race_key and _text(row.get("cancel_flag")) != "1"
+        if _text(row.get("race_key_raw")) == race_key
     ]
-    runners.sort(key=lambda row: (_int(row.get("horse_no")) or 999))
-    field_size = _int(race_raw.get("field_size"))
-    if field_size is not None and len(runners) != field_size:
-        raise ValueError(f"field size mismatch: BAC={field_size} KYI={len(runners)}")
+    all_runners.sort(key=lambda row: (_int(row.get("horse_no")) or 999))
+    declared_field_size = _int(race_raw.get("field_size"))
+    if declared_field_size is not None and len(all_runners) != declared_field_size:
+        raise ValueError(
+            f"field size mismatch: BAC={declared_field_size} KYI={len(all_runners)}"
+        )
+
+    runners = [
+        row for row in all_runners
+        if _text(row.get("cancel_flag")) != "1"
+    ]
+    field_size = len(runners)
 
     cha_index = _unique_index(parsed.get("CHA", []), "race_horse_key", "CHA")
     cyb_index = _unique_index(parsed.get("CYB", []), "race_horse_key", "CYB")
