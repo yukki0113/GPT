@@ -15,6 +15,11 @@ TABLES = ('cards','card_attributes','md_catalog','card_texts','card_monster_type
           'card_extra_material_requirements')
 ATTR = ('kind','attribute','race','level','rank','link','atk','def')
 VERIFY = 'UNVERIFIED_SOURCE'
+# ja_text evidence classes accepted by validate(). identity/attributes stay
+# OCG_SHARED-only; MD_OFFICIAL_PRESS (Konami official press release /
+# announcement Japanese text) is accepted for ja_text only. See the
+# 2026-12-07 addendum in docs/M1_INCREMENTAL_PACK_UPDATE_DETAILED_DESIGN_20261125.md.
+TEXT_SOURCE_CLASSES = ('OCG_SHARED','MD_OFFICIAL_PRESS')
 
 def digest(raw): return sha256(raw).hexdigest()
 def encode(obj): return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',',':'))
@@ -38,9 +43,11 @@ def validate(c):
     require(c['verification']==VERIFY,'VERIFICATION')
     require(c['rarity'] in (None,'N','R','SR','UR') and c['craftable'] in ('YES','NO','UNKNOWN'),'CATALOG')
     s=c['sources'];
-    for k in ('identity','attributes','ja_text'):
+    for k in ('identity','attributes'):
         evidence([s[k]]); require(s[k].get('konami_id')==c['konami_id'],'SOURCE_CID')
         require(s[k].get('verification')=='OCG_SHARED','UNSUPPORTED_SOURCE_CLASS')
+    evidence([s['ja_text']]); require(s['ja_text'].get('konami_id')==c['konami_id'],'SOURCE_CID')
+    require(s['ja_text'].get('verification') in TEXT_SOURCE_CLASSES,'UNSUPPORTED_SOURCE_CLASS')
     evidence(s['md_implementation']);
     if c['rarity'] is not None: evidence(s['md_rarity'])
     if c['craftable']!='UNKNOWN': evidence([s['craftable']])
@@ -67,7 +74,7 @@ def rows(db,table,cid):
     return [dict(x) for x in db.execute(f'SELECT * FROM {table} WHERE card_id=? ORDER BY 1,2',(cid,))]
 
 def desired(c,stamp):
-    cid=c['card_id']; s=c['sources']; os='OCG_SHARED:'+source(s['attributes']); ts='OCG_SHARED:'+source(s['ja_text']); ms='MD:'+source(s['md_implementation']); rs='MD:'+source(s['md_rarity']) if c['rarity'] is not None else None
+    cid=c['card_id']; s=c['sources']; os='OCG_SHARED:'+source(s['attributes']); tc=s['ja_text'].get('verification'); ts=tc+':'+source(s['ja_text']); ms='MD:'+source(s['md_implementation']); rs='MD:'+source(s['md_rarity']) if c['rarity'] is not None else None
     common={'card_id':cid,'verification':VERIFY}; timed={**common,'acquired_at':stamp}
     m=c['extra_material_requirement']; mat=[]
     if m:
@@ -75,7 +82,7 @@ def desired(c,stamp):
     return {'cards':[{**timed,'konami_id':c['konami_id'],'name':c['name_ja'],'source':'OCG_SHARED:'+source(s['identity'])}],
       'card_attributes':[{**timed,**{k:c[k] for k in ATTR},'source':os}],
       'md_catalog':[{**timed,'rarity':c['rarity'],'rarity_source':rs,'craftable':c['craftable'],'source':ms}],
-      'card_texts':[{**timed,'language':'ja','version':'OCG_SHARED_'+digest(c['ja_text'].encode()),'body':c['ja_text'],'source':ts}],
+      'card_texts':[{**timed,'language':'ja','version':tc+'_'+digest(c['ja_text'].encode()),'body':c['ja_text'],'source':ts}],
       'card_monster_types':[{**common,'monster_type':x,'source':os} for x in c['monster_types']],
       'card_spell_trap_properties':[{**common,'property':c['spell_trap_property'],'source':os}] if c['spell_trap_property'] is not None else [],
       'card_link_markers':[{**common,'arrow':x,'source':os} for x in c['link_markers']],
