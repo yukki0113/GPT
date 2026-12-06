@@ -15,11 +15,14 @@ TABLES = ('cards','card_attributes','md_catalog','card_texts','card_monster_type
           'card_extra_material_requirements')
 ATTR = ('kind','attribute','race','level','rank','link','atk','def')
 VERIFY = 'UNVERIFIED_SOURCE'
-# ja_text evidence classes accepted by validate(). identity/attributes stay
-# OCG_SHARED-only; MD_OFFICIAL_PRESS (Konami official press release /
-# announcement Japanese text) is accepted for ja_text only. See the
-# 2026-12-07 addendum in docs/M1_INCREMENTAL_PACK_UPDATE_DETAILED_DESIGN_20261125.md.
-TEXT_SOURCE_CLASSES = ('OCG_SHARED','MD_OFFICIAL_PRESS')
+# Evidence classes accepted by validate(). attributes stay OCG_SHARED-only.
+# MD_OFFICIAL_PRESS (Konami official press release / announcement Japanese
+# text) is accepted for ja_text only. MD_GAME_CAPTURE (user-photographed
+# in-game card detail screen) is accepted for identity and ja_text only.
+# See the 2026-12-07 addenda in
+# docs/M1_INCREMENTAL_PACK_UPDATE_DETAILED_DESIGN_20261125.md.
+TEXT_SOURCE_CLASSES = ('OCG_SHARED','MD_OFFICIAL_PRESS','MD_GAME_CAPTURE')
+IDENTITY_SOURCE_CLASSES = ('OCG_SHARED','MD_GAME_CAPTURE')
 
 def digest(raw): return sha256(raw).hexdigest()
 def encode(obj): return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',',':'))
@@ -43,9 +46,10 @@ def validate(c):
     require(c['verification']==VERIFY,'VERIFICATION')
     require(c['rarity'] in (None,'N','R','SR','UR') and c['craftable'] in ('YES','NO','UNKNOWN'),'CATALOG')
     s=c['sources'];
-    for k in ('identity','attributes'):
-        evidence([s[k]]); require(s[k].get('konami_id')==c['konami_id'],'SOURCE_CID')
-        require(s[k].get('verification')=='OCG_SHARED','UNSUPPORTED_SOURCE_CLASS')
+    evidence([s['identity']]); require(s['identity'].get('konami_id')==c['konami_id'],'SOURCE_CID')
+    require(s['identity'].get('verification') in IDENTITY_SOURCE_CLASSES,'UNSUPPORTED_SOURCE_CLASS')
+    evidence([s['attributes']]); require(s['attributes'].get('konami_id')==c['konami_id'],'SOURCE_CID')
+    require(s['attributes'].get('verification')=='OCG_SHARED','UNSUPPORTED_SOURCE_CLASS')
     evidence([s['ja_text']]); require(s['ja_text'].get('konami_id')==c['konami_id'],'SOURCE_CID')
     require(s['ja_text'].get('verification') in TEXT_SOURCE_CLASSES,'UNSUPPORTED_SOURCE_CLASS')
     evidence(s['md_implementation']);
@@ -79,7 +83,7 @@ def desired(c,stamp):
     m=c['extra_material_requirement']; mat=[]
     if m:
         mat=[{'card_id':cid,**{k:v for k,v in m.items() if k!='material_labels'},'material_labels_json':json.dumps(m['material_labels'],ensure_ascii=False),'source':ts}]
-    return {'cards':[{**timed,'konami_id':c['konami_id'],'name':c['name_ja'],'source':'OCG_SHARED:'+source(s['identity'])}],
+    return {'cards':[{**timed,'konami_id':c['konami_id'],'name':c['name_ja'],'source':s['identity'].get('verification')+':'+source(s['identity'])}],
       'card_attributes':[{**timed,**{k:c[k] for k in ATTR},'source':os}],
       'md_catalog':[{**timed,'rarity':c['rarity'],'rarity_source':rs,'craftable':c['craftable'],'source':ms}],
       'card_texts':[{**timed,'language':'ja','version':tc+'_'+digest(c['ja_text'].encode()),'body':c['ja_text'],'source':ts}],
