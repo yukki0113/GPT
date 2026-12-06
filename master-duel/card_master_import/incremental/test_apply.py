@@ -70,4 +70,22 @@ class ApplyTest(unittest.TestCase):
         c=card();c['card_id']='konami:999'
         with self.assertRaisesRegex(ValueError,'CID'):self.run_batch(self.batch(c))
     def test_no_target(self): self.assertEqual(self.run_batch(self.batch())['actions'],{})
+    def press_card(self,n=200):
+        c=card(n); press=dict(url='https://example.invalid/konami-press',observed_at=STAMP,konami_id=n,verification='MD_OFFICIAL_PRESS')
+        c['sources']=dict(c['sources'],ja_text=press); return c
+    def test_press_text_accepted_and_labelled(self):
+        r=self.run_batch(self.batch(self.press_card()));self.assertEqual(r['actions'],{'INSERT':1});self.assertEqual(r['replay_noop'],1)
+        with closing(sqlite3.connect(self.p/'out.sqlite')) as d:
+            v,s=d.execute("SELECT version,source FROM card_texts WHERE language='ja'").fetchone()
+        self.assertTrue(v.startswith('MD_OFFICIAL_PRESS_'));self.assertTrue(s.startswith('MD_OFFICIAL_PRESS:'))
+    def test_press_class_rejected_for_identity(self):
+        c=self.press_card();c['sources']=dict(c['sources'],identity=dict(c['sources']['ja_text']))
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
+    def test_press_class_rejected_for_attributes(self):
+        c=self.press_card();c['sources']=dict(c['sources'],attributes=dict(c['sources']['ja_text']))
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
+    def test_unknown_text_class_rejected(self):
+        c=self.press_card();bad=dict(c['sources']['ja_text'],verification='UNREVIEWED_BLOG')
+        c['sources']=dict(c['sources'],ja_text=bad)
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
 if __name__=='__main__': unittest.main()
