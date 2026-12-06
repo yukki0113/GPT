@@ -88,4 +88,24 @@ class ApplyTest(unittest.TestCase):
         c=self.press_card();bad=dict(c['sources']['ja_text'],verification='UNREVIEWED_BLOG')
         c['sources']=dict(c['sources'],ja_text=bad)
         with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
+    def capture_card(self,n=300):
+        c=card(n); cap=dict(url='https://example.invalid/game-capture',observed_at=STAMP,konami_id=n,verification='MD_GAME_CAPTURE')
+        c['sources']=dict(c['sources'],identity=cap,ja_text=cap); return c
+    def test_capture_identity_and_text_accepted_and_labelled(self):
+        r=self.run_batch(self.batch(self.capture_card()));self.assertEqual(r['actions'],{'INSERT':1});self.assertEqual(r['replay_noop'],1)
+        with closing(sqlite3.connect(self.p/'out.sqlite')) as d:
+            v,s=d.execute("SELECT version,source FROM card_texts WHERE language='ja'").fetchone()
+            cs=d.execute("SELECT source FROM cards").fetchone()[0]
+        self.assertTrue(v.startswith('MD_GAME_CAPTURE_'));self.assertTrue(s.startswith('MD_GAME_CAPTURE:'))
+        self.assertTrue(cs.startswith('MD_GAME_CAPTURE:'))
+    def test_capture_class_rejected_for_attributes(self):
+        c=self.capture_card();c['sources']=dict(c['sources'],attributes=dict(c['sources']['ja_text']))
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
+    def test_press_class_not_accepted_for_identity(self):
+        c=self.capture_card();c['sources']=dict(c['sources'],identity=dict(c['sources']['identity'],verification='MD_OFFICIAL_PRESS'))
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
+    def test_unknown_identity_class_rejected(self):
+        c=self.capture_card();bad=dict(c['sources']['identity'],verification='UNREVIEWED_BLOG')
+        c['sources']=dict(c['sources'],identity=bad)
+        with self.assertRaisesRegex(ValueError,'UNSUPPORTED_SOURCE_CLASS'):self.run_batch(self.batch(c))
 if __name__=='__main__': unittest.main()
