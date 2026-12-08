@@ -79,9 +79,9 @@ jobs:
           if not isinstance(kinds,list) or not kinds:
               raise SystemExit('kinds must be non-empty list')
           kinds=[str(x).upper() for x in kinds]
-          allowed={'PACI','SED','HJC','SKB'}
+          allowed={'PACI','SED','HJC','SKB','TYB'}
           if any(x not in allowed for x in kinds):
-              raise SystemExit('supported kinds: PACI, SED, HJC, SKB')
+              raise SystemExit('supported kinds: PACI, SED, HJC, SKB, TYB')
           if mode not in {'generic','post_race'}:
               raise SystemExit('mode must be generic or post_race')
           resolved={'date':date,'kinds':kinds,'mode':mode}
