@@ -32,7 +32,7 @@ Tests: `python -m pytest horse-racing/jrdb/forecast_reader/tests -q`.
 ## Integrated execution
 
 The CLI now connects verified sources through BAC resolution, historical sampling,
-eight-axis aggregation, KYI→ZED (or declared immutable Raw SED archives), descriptive
+ten-axis aggregation, KYI→ZED (or declared immutable Raw SED archives), descriptive
 runner comparisons, contract validation and atomic bundle publication. Normalized
 fixture/export history is accepted as `jrdb.history.normalized` (forecast-history.v1).
 Canonical Analysis archives are unpacked with the common helper and only the
@@ -60,6 +60,21 @@ paths to local, connector-materialized files. Required ten-year BAC assets are
 checked against that manifest. Declared SED assets may supply missing BAC race
 conditions using only the shared parser's condition fields; contradictions between
 horse rows fail closed. No new Raw byte parser or external client is introduced.
+
+**Weight axes (reader 1.1.0):** the trend axes also include `carried_weight`
+(斤量; one band per 0.5 kg value, `52.0以下` … `60.0`, `60.0超`) and `body_weight`
+(馬体重; 10 kg bands, `400未満` … `550以上`). Analysis Lite carries neither field,
+so both are joined from the same manifest-verified SED assets declared in
+`asset_paths` (only key and weight columns are projected from SED; finish,
+popularity and payouts are never read from SED here). The SED blood registration
+number must agree with the Analysis horse_id. Undeclared SED assets leave the
+weight fields absent: the axes report explicit missing counts and the bundle is
+PARTIAL, never silently zero-filled. Target runners are matched on carried weight
+from pre-race PACI KYI; a target runner's race-day body weight is unknowable
+pre-race, so its body-weight comparison is always `unknown` with reason
+`race_day_body_weight_unavailable_pre_race`. Evidence schema stays
+`forecast-evidence.v1` (additive axes); the bundle manifest records
+`reader_version: 1.1.0`.
 
 The real Kyoto 菊花賞 2026 case reached CLI PASS using the 2026-10-18 Analysis
 manifest and accepted BAC/SED assets. See final acceptance in IMPLEMENTATION_REPORT.
@@ -143,7 +158,7 @@ this threshold against `total_selected`.
 | Verified race count after S4 | User-facing action |
 | --- | --- |
 | 0–5 | Report the selected identities, counts, shortfall and limitations; pause for explicit approval before any forecast. Zero races cannot support a data-based forecast even with approval. |
-| 6–9 | Report the selected identities, S0–S4 breakdown and shortfall, **then proceed directly to eight-axis analysis and forecast without asking approval**. |
+| 6–9 | Report the selected identities, S0–S4 breakdown and shortfall, **then proceed directly to ten-axis analysis and forecast without asking approval**. |
 | 10 | Proceed directly to forecast; report the ten selected races. |
 
 After S0–S4 collection, disclose the exact race count, stage contributions,

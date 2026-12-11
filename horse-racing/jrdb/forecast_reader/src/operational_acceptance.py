@@ -43,7 +43,7 @@ def assess(evidence: dict, source_audit: dict) -> dict:
             errors.append("RUNNER_AXIS_COUNT_INVALID")
     trends = (evidence.get("trends") or {}).get("exact_only") or {}
     if not trends or set(trends) != set(AXES):
-        errors.append("EIGHT_AXIS_TABLE_MISSING")
+        errors.append("AXIS_TABLE_MISSING")
 
     # Only the registered JRDB sources are allowed. Unknown source kinds, or
     # external enrichment declared by a caller, invalidate operational acceptance.

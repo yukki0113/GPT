@@ -12,8 +12,12 @@ a user-supplied timestamp alone does not establish historical availability.
 Normalized history exports use `forecast-history.v1` with races and rows. Races
 use race_key/date/name/venue/surface/distance/race_class/eligibility/course/weight_rule.
 Class and eligibility semantics must be verified upstream. Rows carry race_key,
-race_date, horse_id, finish and the Analysis-style eight-axis columns. Previous
-history joins use (prev_race_key_1, horse_id) with strict earlier date.
+race_date, horse_id, finish and the Analysis-style ten-axis columns. The two
+weight columns (`carried_weight_kg`, `body_weight_kg`) are not present in
+Analysis Lite; on the Warehouse route they are joined from manifest-verified
+SED assets by (race_key, horse_no) with a horse_id agreement check. Absent
+weight values are explicit axis missing counts (PARTIAL), never zeros.
+Previous history joins use (prev_race_key_1, horse_id) with strict earlier date.
 
 The bundle has forecast_evidence.json, sampling_audit.json, source_audit.json and
 manifest.json. JSON keys and group order are stable. Manifest hashes the three
@@ -47,8 +51,11 @@ and predate the request cutoff. These observations must be acquired externally
 through the native authenticated connector and retained for audit; Reader cannot
 independently authenticate arbitrary caller-authored JSON. snapshot_at alone fails.
 
-Each runner has all eight comparisons. `membership_only=true` means same-value
-historical group presence, not favorable suitability. Evidence includes starts,
+Each runner has all ten comparisons. The carried-weight comparison uses the
+pre-race PACI KYI value banded identically to the historical axis; the
+body-weight comparison is always `unknown` because a target runner's race-day
+body weight is not available pre-race (no post-race value may be substituted).
+`membership_only=true` means same-value historical group presence, not favorable suitability. Evidence includes starts,
 finishes and top3 counts. Base KYI popularity is pre-race only; absent pre-race
 popularity is unknown, with explicit prohibition of final popularity. UKC birth
 date supplies calendar age; UKC sire fields preserve bloodline evidence. Static

@@ -31,7 +31,8 @@ def test_cli_inputs_to_bundle(tmp_path):
     races = [{**target, 'date': f'{y}-08-30', 'race_key': str(y)} for y in range(2016, 2026)]
     rows = [{'race_key': r['race_key'], 'race_date': r['date'], 'horse_id': str(i), 'finish': 1,
              'final_win_popularity': 1, 'frame_no': 1, 'running_style': '2', 'age': 3,
-             'sire_name': 'sire', 'jockey_name': 'jockey', 'previous_distance': 1600, 'previous_class': 'OP'} for i,r in enumerate(races)]
+             'sire_name': 'sire', 'jockey_name': 'jockey', 'previous_distance': 1600, 'previous_class': 'OP',
+             'carried_weight_kg': 57.0, 'body_weight_kg': 500} for i,r in enumerate(races)]
     history = tmp_path / 'history.json'
     history.write_text(json.dumps({'schema_version': 'forecast-history.v1', 'races': races, 'rows': rows}))
     sources = {}

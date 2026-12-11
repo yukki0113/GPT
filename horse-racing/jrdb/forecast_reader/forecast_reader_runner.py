@@ -45,6 +45,7 @@ def plan(request):
         {"key": "jrdb.paci.daily", "expected_name": f"PACI{day:%y%m%d}.zip", "required": True},
         {"key": "jrdb.analysis.current", "expected_name": "jrdb_analysis_v1_4_canonical_current.tar.xz", "required": True},
         {"key": "jrdb.historical_conditions", "required": "if Analysis lacks conditions"},
+        {"key": "jrdb.historical_weights", "required": "SED assets declared in jrdb.historical_conditions asset_paths; absence leaves the carried/body weight axes explicitly missing (PARTIAL)"},
         {"key": "jrdb.previous_raw", "required": "if PACI ZED misses previous runs"},
         {"key": "jrdb.history.references", "required": "if previous-history references predate available cohort partitions"}],
         "years_from": day.year - 10, "years_to": day.year - 1}
@@ -87,7 +88,15 @@ def run(request, inputs, output_dir=None):
         conditions = json.loads(paths['jrdb.historical_conditions'].read_text())
         if conditions.get('artifact_type') == 'jrdb_normalized_warehouse_final_generation':
             from warehouse_conditions import read_conditions
-            races, bac_audit = read_conditions(conditions, sources['jrdb.historical_conditions'].get('asset_paths', {}), day.year)
+            from warehouse_weights import read_weights, join_weights
+            asset_paths = sources['jrdb.historical_conditions'].get('asset_paths', {})
+            races, bac_audit = read_conditions(conditions, asset_paths, day.year)
+            # Weight axes join from the same verified generation's SED assets.
+            # Undeclared SED assets leave weight fields absent, which the trend
+            # aggregator reports as explicit missing counts, never as zeros.
+            weights, weights_audit = read_weights(conditions, asset_paths, day.year)
+            weights_audit['joined_rows'] = join_weights(rows, weights)
+            query_audit['warehouse_sed_weight_assets'] = weights_audit
             conditions = {'schema_version': 'forecast-conditions.v1', 'races': races}
             query_audit['warehouse_bac_assets'] = bac_audit
         if conditions.get('schema_version') != 'forecast-conditions.v1':

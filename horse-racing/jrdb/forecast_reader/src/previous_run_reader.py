@@ -65,7 +65,9 @@ def read_previous(archive: Path, race_key: str, target_date: date) -> tuple[list
                       "popularity": previous["final_popularity"], "field_size": previous["field_size"],
                       "corners": previous["corners"], "abnormal_code": previous["abnormal_code"],
                       "source_kind": "PACI_ZED"}
+        carried_tenths = runner.get("carried_weight_tenths")
         output.append({"horse_no": runner["horse_no"], "horse_name": runner["horse_name"],
+                       "carried_weight_kg": carried_tenths / 10 if carried_tenths is not None else None,
                        "horse_id": runner["blood_registration_no"], "race_horse_key": runner["race_horse_key"],
                        "running_style_code": runner["running_style_code"], "frame": runner["frame_no"],
                        "pre_race_popularity": runner.get("base_win_rank"), "age": target_date.year - birth_date.year if birth_date and birth_date < target_date else None, "sire_name": horse.get("sire_name"), "broodmare_sire_name": horse.get("broodmare_sire_name"), "sex_code": runner["sex_code"], "jockey": runner["jockey"],

@@ -11,19 +11,20 @@ def material():
     races = [race(y,str(y)) for y in range(2016,2026)]
     rows = [dict(race_key=str(y),horse_id=str(y),race_date=f'{y}-10-25',finish=1,
                  final_win_popularity=1,frame_no=1,running_style='2',age=3,sire_name='S',jockey_name='J',
+                 carried_weight_kg=57.0,body_weight_kg=500,
                  prev_race_key_1='previous'+str(y)) for y in range(2016,2026)]
     refs = [dict(race_key='previous'+str(y),horse_id=str(y),race_date=f'{y-1}-12-01',distance=2000,race_class='OP') for y in range(2016,2026)]
-    runner = dict(horse_no=1,frame=1,running_style_code='2',age=3,sire_name='S',jockey='J',previous_run={'date':'2025-10-01','distance_m':2000,'race_class_code':'OP'})
+    runner = dict(horse_no=1,frame=1,running_style_code='2',age=3,sire_name='S',jockey='J',carried_weight_kg=57.0,previous_run={'date':'2025-10-01','distance_m':2000,'race_class_code':'OP'})
     return races,rows,refs,[runner]
 
 
-def test_reference_2015_not_in_cohort_and_eight_axes():
+def test_reference_2015_not_in_cohort_and_ten_axes():
     races,rows,refs,runners=material()
     out=build(TARGET,races,rows,runners,RULES,reference_rows=refs)
     assert out['history_coverage']['previous_joined']==10
     assert out['history_coverage']['cohort_starts']==10
     assert out['trends']['exact_only']['previous_distance']['groups'][0]['starts']==10
-    assert len(out['runners'][0]['trend_matches'])==8
+    assert len(out['runners'][0]['trend_matches'])==10
     pop=out['runners'][0]['trend_matches'][0]
     assert pop['result']=='unknown' and 'forbidden' in pop['reason']
     for match in out['runners'][0]['trend_matches']:

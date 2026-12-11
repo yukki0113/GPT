@@ -5,14 +5,14 @@ from trend_aggregator import AXES
 def validate_evidence(value):
     validate_nested(value)
     if value['schema_version'] != 'forecast-evidence.v1' or not value['runners']:
-        raise ValueError('INCOMPLETE_8_AXES')
+        raise ValueError('INCOMPLETE_AXES')
     for table in value['trends'].values():
         if set(table) != set(AXES):
-            raise ValueError('INCOMPLETE_8_AXES')
+            raise ValueError('INCOMPLETE_AXES')
         for axis in table.values():
             for group in axis['groups']:
                 if sum(group['finishes']) != group['starts']:
-                    raise ValueError('INCOMPLETE_8_AXES')
+                    raise ValueError('INCOMPLETE_AXES')
     banned = {'finish', 'final_win_popularity', 'final_win_odds', 'win_payout', 'place_payout', 'marks', 'bets'}
     if banned.intersection(value['target']):
         raise ValueError('FUTURE_LEAK')
@@ -23,7 +23,7 @@ def validate_evidence(value):
         if previous and previous['date'].replace('-', '') >= value['target']['date'].replace('-', ''):
             raise ValueError('FUTURE_LEAK')
     if value['status'] == 'PASS' and any(s != 'PASS' for s in value['gate_status'].values()):
-        raise ValueError('INCOMPLETE_8_AXES')
+        raise ValueError('INCOMPLETE_AXES')
 
 
 def validate_nested(value, path=()):
