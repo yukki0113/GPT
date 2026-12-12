@@ -110,6 +110,6 @@ def publish(output_dir, request, evidence, sampling_audit, source_audit):
             content = canonical(value)
             (stage / name).write_bytes(content)
             hashes[name] = hashlib.sha256(content).hexdigest()
-        (stage / 'manifest.json').write_bytes(canonical({'request_sha256': request_hash, 'outputs': hashes, 'reader_version': '1.1.0', 'code_sha256': code_hash()}))
+        (stage / 'manifest.json').write_bytes(canonical({'request_sha256': request_hash, 'outputs': hashes, 'reader_version': '1.2.0', 'code_sha256': code_hash()}))
         os.rename(stage, destination)
     return destination

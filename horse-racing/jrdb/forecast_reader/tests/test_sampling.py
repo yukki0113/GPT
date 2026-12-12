@@ -23,7 +23,7 @@ def test_kyoto_eight_hanshin_two():
     result = sampling.select(TARGET, races, RULES)
     assert result["exact_count"] == 8
     assert result["fallback_triggered"]
-    assert len(result["stages"]) == 4
+    assert len(result["stages"]) == 5
     assert all(isinstance(k, str) for k in result["exact_race_keys"])
 
 
@@ -39,13 +39,13 @@ def test_cumulative_ten_and_multiple_per_year():
     assert [x["added_count"] for x in result["stages"]] == [3, 3, 3]
 
 
-def test_s4_42_days_and_shortfall():
+def test_s5_42_days_and_shortfall():
     rows = [race(2020, "a", name="別", date="2020-09-25"),
             race(2021, "b", name="別", date="2021-09-25", weight_rule="handicap"),
             race(2022, "c", name="別", date="2022-09-25", eligibility="older", weight_rule="handicap"),
             race(2023, "outside", name="別", date="2023-08-30")]
     result = sampling.select(TARGET, rows, RULES)
-    assert result["selected_stage"] == "S4"
+    assert result["selected_stage"] == "S5"
     assert result["supplement_race_keys"] == ["a", "b", "c"]
     assert result["sample_shortfall"] == 7
 

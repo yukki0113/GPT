@@ -21,9 +21,13 @@ search returning zero results is not evidence that data is absent. Follow
 metadata and SHA pinning. Post-race current archives do not prove as-of provenance.
 
 Sampling consumes verified normalized conditions only; it does not infer JRDB
-codes. The configured S0-S4 policy targets ten **races**, allows multiple races
-per year, stops at 10 or after S4, and keeps venue, surface, distance, course
-and class fixed. No web enrichment or automatic distance-band expansion.
+codes. The configured S0-S5 policy targets ten **races**, allows multiple races
+per year, stops at 10 or after S5, and keeps venue, surface, distance, course
+and class code fixed. At S4 only, the class grade suffix may cross between
+`5` (special race) and the empty suffix (plain race) within the same class
+code; graded/listed suffixes are never crossed. S5 is the former ±42-day S4
+and does not inherit the S4-only suffix relaxation. No web enrichment or
+automatic distance-band expansion.
 Previous runs use the common Parser and only KYI-linked ZED records before the
 target date. No forecast marks or wagers are produced.
 
@@ -74,7 +78,7 @@ from pre-race PACI KYI; a target runner's race-day body weight is unknowable
 pre-race, so its body-weight comparison is always `unknown` with reason
 `race_day_body_weight_unavailable_pre_race`. Evidence schema stays
 `forecast-evidence.v1` (additive axes); the bundle manifest records
-`reader_version: 1.1.0`.
+`reader_version: 1.2.0`.
 
 The real Kyoto 菊花賞 2026 case reached CLI PASS using the 2026-10-18 Analysis
 manifest and accepted BAC/SED assets. See final acceptance in IMPLEMENTATION_REPORT.
@@ -109,7 +113,7 @@ target 11/11 previous-run joins, 8 axes measured, Reader technical
 `PARTIAL`. This is an example of `ACCEPTED_WITH_MISSING` when the full
 audited source and result contracts pass; it is **not** a Reader PASS.
 
-## S0-S4 sampling operation (2026-11)
+## S0-S5 sampling operation (revised 2026-12-12)
 
 Historical population is the previous ten calendar years. Select up to **10 races**
 (not ten years and not ten horses) in priority order, without duplicate race keys:
@@ -120,14 +124,17 @@ Historical population is the previous ten calendar years. Select up to **10 race
 | S1 | ±21 days | Name unrestricted; all seven conditions |
 | S2 | ±21 days | As S1, but weight_rule may differ |
 | S3 | ±21 days | As S2, but eligibility may also differ |
-| S4 | ±42 days | Revisit the S1→S3 matching tiers in order of fewer condition mismatches, then closest seasonal date |
+| S4 | ±21 days | As S3, and within the same class code the grade suffix may differ only between `5` (special) and empty (plain) |
+| S5 | ±42 days | Revisit the former S4 scope (S1→S3 matching tiers, without the S4-only special/plain suffix relaxation) in order of fewer condition mismatches, then closest seasonal date |
 
 The seven conditions are venue, surface, distance, race_class, eligibility,
-course and weight_rule. **venue, surface, distance, race_class and course never
-change.** For sampling comparisons, ordinary Open and Listed open-class identities
+course and weight_rule. **venue, surface, distance, the class code within
+race_class, and course never change.** Only the special/plain grade suffix
+exception at S4 can cross `5` and the empty suffix inside that same code.
+For sampling comparisons, ordinary Open and Listed open-class identities
 `OP:5`, `OP:6` and `OP:L` are treated as the **same open class**. This is
 a class-equivalence normalization, **not a relaxed sampling condition**:
-it applies at S0 through S4 and does not merge G1/G2/G3, three-win,
+it applies at S0 through S5 and does not merge G1/G2/G3, three-win,
 or unknown classes. The original `race_class` value is preserved in
 condition records and candidate audit (`class_identity`), with
 `class_equivalence_applied` identifying a cross-code match. The separate
@@ -138,11 +145,11 @@ matching rules; venue/surface/distance/course remain strict.
 extension, and no fallback to website data. Multiple races from one year may
 qualify. Each stage records the candidate decisions, selected keys, added_count,
  and cumulative_count. The output also provides target_races,
-total_selected, and sample_shortfall. A sample shortage after S4 is reported,
+total_selected, and sample_shortfall. A sample shortage after S5 is reported,
 not silently treated as ten. Exact and supplemental trends remain separate.
 
 For operational acceptance, never equate sample_shortfall with unknown data.
-An S0+S1+S2+S3+S4 pool smaller than ten is an explicit sampling limitation;
+An S0+S1+S2+S3+S4+S5 pool smaller than ten is an explicit sampling limitation;
 existing PASS/PARTIAL source-integrity gates still apply.
 
 
@@ -150,20 +157,20 @@ existing PASS/PARTIAL source-integrity gates still apply.
 
 Sampling and forecasting are separate processing steps, but **a user approval
 pause is necessary only when the selected sample contains 0–5 races** after
-S0–S4 (inclusive). The configured threshold is
+S0–S5 (inclusive). The configured threshold is
 `forecast_confirmation_max_samples: 5` in `config/sampling_rules_v1.json`.
 The pure helper `sampling.needs_forecast_confirmation(selection, rules)` evaluates
 this threshold against `total_selected`.
 
-| Verified race count after S4 | User-facing action |
+| Verified race count after S5 | User-facing action |
 | --- | --- |
 | 0–5 | Report the selected identities, counts, shortfall and limitations; pause for explicit approval before any forecast. Zero races cannot support a data-based forecast even with approval. |
-| 6–9 | Report the selected identities, S0–S4 breakdown and shortfall, **then proceed directly to ten-axis analysis and forecast without asking approval**. |
+| 6–9 | Report the selected identities, S0–S5 breakdown and shortfall, **then proceed directly to ten-axis analysis and forecast without asking approval**. |
 | 10 | Proceed directly to forecast; report the ten selected races. |
 
-After S0–S4 collection, disclose the exact race count, stage contributions,
+After S0–S5 collection, disclose the exact race count, stage contributions,
 selected race identities, and shortfall against ten. **Ten races remains the
-sampling target, not the confirmation threshold.** S4 is the final boundary:
+sampling target, not the confirmation threshold.** S5 is the final boundary:
 never widen dates beyond ±42 days, automatically expand distance bands, or
 weaken venue/surface/distance/course/class to fill a quota. Preserve all
 verified source, pre-race leakage, contract, operational-acceptance, and

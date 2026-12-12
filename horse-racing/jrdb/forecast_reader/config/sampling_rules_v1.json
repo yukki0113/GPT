@@ -27,6 +27,15 @@
     },
     {
       "name": "S4",
+      "days": 21,
+      "relax_fields": [
+        "weight_rule",
+        "eligibility"
+      ],
+      "relax_class_special_plain": true
+    },
+    {
+      "name": "S5",
       "days": 42,
       "relax_fields": [
         "weight_rule",
