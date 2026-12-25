@@ -1,6 +1,6 @@
 name: JRDB Retry403 Regression Test via Issue
 
-run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
   repository_dispatch:
     types: [legacy_jrdb_retry403_test]

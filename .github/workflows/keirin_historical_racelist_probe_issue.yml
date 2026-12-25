@@ -1,6 +1,6 @@
 name: Keirin Historical RaceList Probe via Issue
 
-run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
   repository_dispatch:
     types: [legacy_keirin_racelist_probe]

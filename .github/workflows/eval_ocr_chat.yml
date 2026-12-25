@@ -1,6 +1,6 @@
 name: eval-ocr-chat
 
-run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
   repository_dispatch:
     types: [legacy_eval_ocr_request]
