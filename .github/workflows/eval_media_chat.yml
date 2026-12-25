@@ -1,8 +1,15 @@
 name: eval-media-chat
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_eval_media_request]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,11 +18,66 @@ permissions:
 env:
   REQUEST_PREFIX: '[EVAL_MEDIA_REQUEST]'
 
+concurrency:
+  group: legacy_eval_media_request-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   collect:
-    if: startsWith(github.event.issue.title, '[EVAL_MEDIA_REQUEST]')
+    if: >-
+      ((github.ref == 'refs/heads/main' && github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/eval_media_chat.yml' &&
+      startsWith(github.event.client_payload.title, '[EVAL_MEDIA_REQUEST]')) ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[EVAL_MEDIA_REQUEST]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/eval_media_chat.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -26,9 +88,9 @@ jobs:
 
       - name: Parse request
         env:
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ steps.router_request.outputs.title }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
         run: |
           python - <<'PY'
           import json
@@ -186,7 +248,7 @@ jobs:
 
       - name: Validate collected media
         id: validate
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         continue-on-error: true
         run: |
           set +e
@@ -250,15 +312,15 @@ jobs:
           exit $code
 
       - name: Write run status
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         run: |
           mkdir -p "$OUTPUT_DIR"
           {
             echo "request_id=$REQUEST_ID"
-            echo "issue_number=${{ github.event.issue.number }}"
+            echo "issue_number=${{ steps.router_request.outputs.number }}"
             echo "run_id=${{ github.run_id }}"
             echo "head_sha=${{ github.sha }}"
-            echo "event_name=${{ github.event_name }}"
+            echo "event_name=issues"
             echo "target_count=$TARGET_COUNT"
             echo "fetch_exit_code=${{ steps.fetch.outputs.exit_code }}"
             echo "validation_exit_code=${{ steps.validate.outputs.exit_code }}"
@@ -266,7 +328,7 @@ jobs:
 
       - name: Upload outputs
         id: upload
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: eval-media-${{ env.REQUEST_ID }}-${{ env.RANGE_LABEL }}-${{ github.run_id }}
@@ -275,7 +337,7 @@ jobs:
           retention-days: 14
 
       - name: Comment machine-readable result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
           FETCH_EXIT: ${{ steps.fetch.outputs.exit_code }}
@@ -329,27 +391,27 @@ jobs:
               encoding='utf-8',
           )
           PY
-          gh issue comment "${{ github.event.issue.number }}" \
+          gh issue comment "${{ steps.router_request.outputs.number }}" \
             --repo "${{ github.repository }}" \
             --body-file /tmp/result_comment.md
 
       - name: Close request issue
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue close "${{ github.event.issue.number }}" \
+          gh issue close "${{ steps.router_request.outputs.number }}" \
             --repo "${{ github.repository }}"
 
       - name: Fail workflow when collection or validation failed
-        if: always() && (steps.fetch.outputs.exit_code != '0' || steps.validate.outputs.exit_code != '0')
+        if: ${{ steps.router_request.outcome == 'success' && (always() && (steps.fetch.outputs.exit_code != '0' || steps.validate.outputs.exit_code != '0')) }}
         run: exit 1
 
       - name: Notify completion
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
           JOB_STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

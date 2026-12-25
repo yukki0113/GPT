@@ -209,3 +209,41 @@ Baseline: `0569ba317e78e061721bb85a1833df6866486d40`. Migrate 11 workflow files 
 - [Issue #2865](https://github.com/yukki0113/GPT/issues/2865) opened 11:35:30 JST by owner, exactly one synthetic request. 11 Issue-event runs matched exact title/head (10 skipped + Router 1 success); separate target repository_dispatch. Router [51710446852](https://github.com/yukki0113/GPT/actions/runs/51710446852) and [RESULT](https://github.com/yukki0113/GPT/issues/2865#issuecomment-8053596818), target [51710556507](https://github.com/yukki0113/GPT/actions/runs/51710556507) success/attempt 1, actor github-actions[bot], [RESULT](https://github.com/yukki0113/GPT/issues/2865#issuecomment-8053619370) PASS. Issue auto-closed/completed at 11:37:26 JST. No reruns or additional requests.
 - Push CI [JRDB Analysis Parquet post-race tests 51710422085](https://github.com/yukki0113/GPT/actions/runs/51710422085) success. **Unintended side effect:** existing `jrdb_pwa_pages.yml` push-path filters include four of the migrated workflow paths. It triggered [JRDB PWA Pages 51710422076](https://github.com/yukki0113/GPT/actions/runs/51710422076); focused tests and Deploy to GitHub Pages step succeeded. No production request was intentionally issued, but actual Pages redeployment occurred. The migration itself did not change business data/PWA source; exact deployed content equivalence was not verified. Connector lacks cancel capability; browser session was logged out; user was notified while deployment was in progress. This is a pre-deployment push-trigger audit omission, not a clean no-publication validation. Do not rerun or roll back a successful deployment without separate authorization. For next wave, inspect all push/workflow_run paths and downstream effects before updating main.
 - 72/82 direct workflows migrated (87.8%); 10 remain. Issue fan-out from 83 to 11 (86.7% reduction) measured; representative Router/RunPerf regression PASS. All 11 newly migrated business paths and manual fallback not live-executed. **Wave 3 routing/fan-out PASS; overall PARTIAL due to unintended Pages redeploy and unverified individual production runtime.** Phase 3-A4 continues with 10 special/one-off workflows; Phase 3-A5 not started.
+
+## Phase 3-A4-4 — Special paths and retirement (wave 4)
+
+Baseline `4701589c7b4de13ba1163b06228f54a2ba848ca3`. All remaining 10 direct Issue listeners reviewed. 7 migrated to Router (8 prefixes, 9 jobs); 1 retains existing manual trigger only; 2 archived byte-for-byte outside `.github/workflows` with no executable trigger. No code/data deletion or real operation run. No historical backfill, collection, prediction, publication, or bulk Issue edit is intentionally executed.
+
+| Workflow | Disposition | Evidence |
+|---|---|---|
+| boatrace_pre_race_issue.yml | Router + owner fallback | reusable pre-race contract; Issue search returned no matches, not proof of disuse |
+| boatrace_results_chat.yml | Router + owner fallback | [#1176](https://github.com/yukki0113/GPT/issues/1176) completed; reusable result reconciliation |
+| eval_media_chat.yml | Router + owner fallback | [#19](https://github.com/yukki0113/GPT/issues/19) completed; reusable collector |
+| keibailuka_historical_chat.yml | Router + owner fallback with explicit prefix choice | [#2753](https://github.com/yukki0113/GPT/issues/2753) completed; preserve both historical fetch and analysis ([#1267](https://github.com/yukki0113/GPT/issues/1267)) |
+| racenote_gen0_3_realdata_prepare.yml | Router + preserve existing direct structured manual inputs | [#1597](https://github.com/yukki0113/GPT/issues/1597) completed; issue path keeps logical EVENT_NAME=issues for existing parser; issue comments/closure only on routed validated Issue |
+| jrdb_historical_warehouse_family.yml | Router + preserve existing families manual input | [#1177](https://github.com/yukki0113/GPT/issues/1177) completed; retain frozen-inventory repair path, matrix and no Issue writes; add minimal issues:read for preflight |
+| keirin_historical_10y_backfill_issue.yml | Router + owner fallback | [#1189](https://github.com/yukki0113/GPT/issues/1189) completed; retain repair capability; each matrix job and aggregate independently verifies the Issue; existing needs/always behavior preserved |
+| jrdb_document_oneshot_20261015.yml | Existing manual trigger only; remove historical exact-title Issue event | [#2032](https://github.com/yukki0113/GPT/issues/2032) closed/not_planned; no new automatic route or expanded manual ability |
+| racenote_btday_freeze_runner_temp.yml | Archive original, remove direct listener | [#1778](https://github.com/yukki0113/GPT/issues/1778) closed/not_planned; only echo ok (registration smoke), superseded by shared smoke |
+| maintenance_reclassify_stale_issues_20260917.yml | Archive original, remove opened/edited listeners | [#1053](https://github.com/yukki0113/GPT/issues/1053) completed; hard-coded 2026-09-17 time window and bulk Issue state mutation; no new trigger |
+
+Archives: `.gpt/retired-workflows/phase3a4/`; exactly same original blob; restoration requires deliberate new commit. Historical closed status is evidence only, not proof that all artifacts are still accessible. Individual workflow run-list endpoint returned connector HTTP 400; no inference of runtime history beyond cited Issue evidence. Existing manual-only doc job unchanged except removing Issue trigger and dead gate branch. Previously prefix-only routes now owner-only; previous direct manual input contracts (Gen0.3 and warehouse) are unchanged, so existing manual callers are unaffected. Four legacy status writers preserve logical issue-event status where applicable; actual Actions event is repository_dispatch or workflow_dispatch. Add per-Issue concurrency for these targets; for dual existing direct manual flows use run ID to retain independent manual operation. Strict request ID patterns match existing parsers; broad legacy pattern retains historical descriptive titles for other routes.
+
+| Prefix | Target event |
+|---|---|
+| `[BOATRACE_PRE_RACE_REQUEST]` | `legacy_boatrace_pre_race_request` |
+| `[RACENOTE_GEN03_PREPARE]` | `legacy_racenote_gen03_prepare` |
+| `[JRDB_WAREHOUSE_FAMILY]` | `legacy_jrdb_warehouse_family` |
+| `[EVAL_MEDIA_REQUEST]` | `legacy_eval_media_request` |
+| `[BOATRACE_RESULTS_REQUEST]` | `legacy_boatrace_results_request` |
+| `[KEIRIN_10Y_BACKFILL]` | `legacy_keirin_10y_backfill` |
+| `[KEIBAILUKA_HISTORICAL_REQUEST]` | `legacy_keibailuka_historical_request` |
+| `[KEIBAILUKA_ANALYSIS_REQUEST]` | `legacy_keibailuka_analysis_request` |
+
+### Pre-deployment validation
+
+- 316 YAML workflow trigger headers pinned to baseline (including complete longer common-reader trigger); parsed all, exactly 11 direct Issue listeners including Router; conservative push-path matching against every planned changed/deleted/added path found **zero** matches (including audit-only follow-up). Both workflow_run listeners inspected: neither subscribes to changed targets or Router/RunPerf smoke. No existing push/PR/Pages file changes planned. This avoids previous wave's Pages side effect; actual run verification still required.
+- Existing business steps: 9 jobs / 95 steps exact normalized comparison; conditions and original manual inputs preserved as specified; one minimal issues:read permission addition to warehouse. Original two archives byte-equivalent. YAML PASS.
+- Existing Router resolver offline: 24 valid title variants, 3 retired/manual-only prefixes not routed. Executable JS guards: 135 accepted/rejected cases, including owner, spoofed actor, closed/edited Issue, wrong source and target; real-data/credential-consuming paths not invoked. PASS.
+- Registry: old 89 preserved, 8 added (97 prefixes / 93 distinct target workflows). No core Router changes. Head confirmed baseline; in_progress 0, waiting 0, queued one unrelated daily history workflow. No affected active jobs returned.
+- Expected Issue-event records after deployment: exactly 1 (Router); separate target repository_dispatch run. 79 legacy workflows migrated, 3 legacy direct listeners retired or made manual-only; 82/82 direct listeners resolved. Runtime and actual push effects pending.

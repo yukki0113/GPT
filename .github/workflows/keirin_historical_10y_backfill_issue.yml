@@ -1,19 +1,35 @@
 name: Keirin Historical 10Y Backfill via Issue
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_keirin_10y_backfill]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
   issues: write
   actions: read
 
+concurrency:
+  group: legacy_keirin_10y_backfill-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   collect:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[KEIRIN_10Y_BACKFILL]')
+      ((github.ref == 'refs/heads/main' && github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/keirin_historical_10y_backfill_issue.yml' &&
+      startsWith(github.event.client_payload.title, '[KEIRIN_10Y_BACKFILL]')) ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -23,6 +39,50 @@ jobs:
         year: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[KEIRIN_10Y_BACKFILL]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/keirin_historical_10y_backfill_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout main
         uses: actions/checkout@v4
         with:
@@ -48,7 +108,7 @@ jobs:
           exit 0
 
       - name: Build year handoff
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           YEAR: ${{ matrix.year }}
           EXIT_CODE: ${{ steps.collect.outputs.exit_code }}
@@ -78,7 +138,7 @@ jobs:
           PY
 
       - name: Upload yearly Raw and audit artifact
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: keirin-historical-${{ matrix.year }}
@@ -87,7 +147,7 @@ jobs:
           compression-level: 6
 
       - name: Upload yearly summary artifact
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: keirin-summary-${{ matrix.year }}
@@ -95,7 +155,7 @@ jobs:
           retention-days: 30
 
       - name: Comment yearly result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
           YEAR: ${{ matrix.year }}
@@ -106,15 +166,66 @@ jobs:
             cat "/tmp/keirin-${YEAR}/YEAR_HANDOFF.json"
             echo '~~~'
           } > /tmp/year-comment.md
-          gh issue comment '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --body-file /tmp/year-comment.md
+          gh issue comment '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --body-file /tmp/year-comment.md
 
   aggregate:
-    if: always() && startsWith(github.event.issue.title, '[KEIRIN_10Y_BACKFILL]')
+    if: >-
+      always() && ((github.ref == 'refs/heads/main' && github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/keirin_historical_10y_backfill_issue.yml' &&
+      startsWith(github.event.client_payload.title, '[KEIRIN_10Y_BACKFILL]')) ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     needs: collect
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[KEIRIN_10Y_BACKFILL]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/keirin_historical_10y_backfill_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Download yearly summaries
         uses: actions/download-artifact@v4
         with:
@@ -197,7 +308,7 @@ jobs:
             cat /tmp/KEIRIN_10Y_SUMMARY.json
             echo '~~~'
           } > /tmp/final-comment.md
-          gh issue comment '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --body-file /tmp/final-comment.md
+          gh issue comment '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --body-file /tmp/final-comment.md
 
       - name: Close if acquisition succeeded
         env:
@@ -205,7 +316,7 @@ jobs:
         run: |
           status="$(python -c 'import json; print(json.load(open("/tmp/KEIRIN_10Y_SUMMARY.json"))["status"])')"
           if [ "$status" = "success" ]; then
-            gh issue close '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --reason completed
+            gh issue close '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --reason completed
           else
             echo "Backfill has failures; leaving issue open for repair."
           fi

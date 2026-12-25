@@ -802,6 +802,78 @@
       "owner_only": true,
       "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
       "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[BOATRACE_PRE_RACE_REQUEST]",
+      "event_type": "legacy_boatrace_pre_race_request",
+      "workflow": ".github/workflows/boatrace_pre_race_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[RACENOTE_GEN03_PREPARE]",
+      "event_type": "legacy_racenote_gen03_prepare",
+      "workflow": ".github/workflows/racenote_gen0_3_realdata_prepare.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[JRDB_WAREHOUSE_FAMILY]",
+      "event_type": "legacy_jrdb_warehouse_family",
+      "workflow": ".github/workflows/jrdb_historical_warehouse_family.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[EVAL_MEDIA_REQUEST]",
+      "event_type": "legacy_eval_media_request",
+      "workflow": ".github/workflows/eval_media_chat.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[BOATRACE_RESULTS_REQUEST]",
+      "event_type": "legacy_boatrace_results_request",
+      "workflow": ".github/workflows/boatrace_results_chat.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[KEIRIN_10Y_BACKFILL]",
+      "event_type": "legacy_keirin_10y_backfill",
+      "workflow": ".github/workflows/keirin_historical_10y_backfill_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[KEIBAILUKA_HISTORICAL_REQUEST]",
+      "event_type": "legacy_keibailuka_historical_request",
+      "workflow": ".github/workflows/keibailuka_historical_chat.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "phase3-a4-wave4"
+    },
+    {
+      "prefix": "[KEIBAILUKA_ANALYSIS_REQUEST]",
+      "event_type": "legacy_keibailuka_analysis_request",
+      "workflow": ".github/workflows/keibailuka_historical_chat.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave4"
     }
   ]
 }
