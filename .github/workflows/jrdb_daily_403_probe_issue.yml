@@ -1,8 +1,15 @@
 name: JRDB Daily 403 Probe via Issue
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_jrdb_daily_403_probe]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,15 +18,69 @@ permissions:
 env:
   REQUEST_PREFIX: '[JRDB_DAILY_403_PROBE]'
 
+concurrency:
+  group: legacy_jrdb_daily_403_probe-issue-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   probe:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[JRDB_DAILY_403_PROBE]')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_daily_403_probe_issue.yml' &&
+      (startsWith(github.event.client_payload.title, '[JRDB_DAILY_403_PROBE]'))) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[JRDB_DAILY_403_PROBE]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_daily_403_probe_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout main
         uses: actions/checkout@v4
         with:
@@ -126,5 +187,5 @@ jobs:
               encoding='utf-8',
           )
           PY
-          gh issue comment '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --body-file /tmp/comment.md
-          gh issue close '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --reason completed
+          gh issue comment '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --body-file /tmp/comment.md
+          gh issue close '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --reason completed

@@ -119,3 +119,50 @@ These retain their existing triggers until individual compatibility/lifecycle re
 - No production job intentionally invoked; Common data storage CI ran on the changed workflow path, using default test-only push settings. No real data or publication in the synthetic Issue test.
 - Wave 1 **PASS for representative routed regression and measured reduction**; all 37 business workloads individually are not runtime-verified. Manual fallback is mock tested only. No arbitrary retry or wholesale disablement of remaining workflows.
 - Remaining 45 by mutually exclusive review group: 11 additional write permissions, 24 external secrets (without additional write permissions), 10 other complex/one-off paths. Phase 3-A4 overall remains **PARTIAL**; do not proceed to Phase 3-A5 as though consolidation were complete. Separate review/migration waves required.
+
+## Phase 3-A4-2 — External credential-bearing workflow migration (wave 2)
+
+Baseline: `1211ab101912d6efc84aa5bcc19ffc6484d97f77`. Reviewed all 24 remaining workflow files in the external-credential group (without extra repository write permissions). Migrate 24 workflow files / 26 existing prefixes / 25 jobs. No secret values are requested, logged, copied, or read by this migration. Existing secret bindings, step order, business commands, artifact/result contracts, permissions, job timeout, and job-specific permissions remain unchanged. No real JRDB or authenticated bridge call is made for the migration validation.
+
+- Route transport uses the already established repository_dispatch + owner manual fallback.
+- Routed entry additionally requires the actual GitHub Actions bot actor (observed in wave 1 target run 51708834691), correct Router payload, target path, owner-only open non-PR Issue, exact current title and prefix, numeric identity. All original steps including always/failure conditions remain behind the guard. Secret references unchanged; no new credential scope.
+- `jrdb_analysis_parquet_shadow_issue.yml` has three prefixes across two jobs: the two shadow prefixes stay in the migrate job and Trend smoke stays separate. The manual fallback requires an explicit route_prefix choice and verifies it against the actual Issue.
+- Previously prefix-only entry points are now owner-only consistently with the repository Router policy. Canonical case and existing title suffix compatibility maintained. Manual fallback is an owner-only recovery path, not a second automatic trigger.
+
+| Workflow | Prefix | Event |
+|---|---|---|
+| jrdb_ability_snapshot_audit_issue.yml | `[JRDB_ABILITY_SNAPSHOT_AUDIT]` | `legacy_jrdb_ability_snapshot_audit` |
+| jrdb_ability_holdout_issue.yml | `[JRDB_ABILITY_HOLDOUT]` | `legacy_jrdb_ability_holdout` |
+| jrdb_legacy_source_probe_issue.yml | `[JRDB_LEGACY_SOURCE_PROBE]` | `legacy_jrdb_legacy_source_probe` |
+| data_storage_fallback_issue.yml | `[DATA_STORAGE_FALLBACK]` | `legacy_data_storage_fallback` |
+| jrdb_analysis_win5_migrate_issue.yml | `[JRDB_ANALYSIS_WIN5_MIGRATE]` | `legacy_jrdb_analysis_win5_migrate` |
+| jrdb_runperf_holdout_issue.yml | `[JRDB_RUNPERF_HOLDOUT]` | `legacy_jrdb_runperf_holdout` |
+| jrdb_post_race_refresh_issue.yml | `[JRDB_POST_RACE_REFRESH]` | `legacy_jrdb_post_race_refresh` |
+| jrdb_bac_duplicate_inspect_issue.yml | `[JRDB_BAC_DUP_INSPECT]` | `legacy_jrdb_bac_dup_inspect` |
+| jrdb_runperf_compare_issue.yml | `[JRDB_RUNPERF_COMPARE]` | `legacy_jrdb_runperf_compare` |
+| jrdb_legacy_daily_annualize_issue.yml | `[JRDB_LEGACY_DAILY_ANNUALIZE_REQUEST]` | `legacy_jrdb_legacy_daily_annualize_request` |
+| eval_jrdb_dataset_issue.yml | `[EVAL_JRDB_DATASET]` | `legacy_eval_jrdb_dataset` |
+| jrdb_post_race_parquet_dry_run_issue.yml | `[JRDB_POST_RACE_PARQUET_DRY_RUN]` | `legacy_jrdb_post_race_parquet_dry_run` |
+| jrdb_runperf_audit_issue.yml | `[JRDB_RUNPERF_AUDIT]` | `legacy_jrdb_runperf_audit` |
+| jrdb_document_fetch_issue.yml | `[JRDB_DOCUMENT_FETCH]` | `legacy_jrdb_document_fetch` |
+| jrdb_official_existing_ability_audit_issue.yml | `[JRDB_OFFICIAL_ABILITY_AUDIT]` | `legacy_jrdb_official_ability_audit` |
+| jrdb_analysis_parquet_shadow_issue.yml | `[JRDB_ANALYSIS_PARQUET_SHADOW]` | `legacy_jrdb_analysis_parquet_shadow` |
+| jrdb_analysis_parquet_shadow_issue.yml | `[JRDB_ANALYSIS_V14_SHADOW]` | `legacy_jrdb_analysis_v14_shadow` |
+| jrdb_analysis_parquet_shadow_issue.yml | `[RACENOTE_TREND_SMOKE]` | `legacy_racenote_trend_smoke` |
+| jrdb_cha_duplicate_inspect_issue.yml | `[JRDB_CHA_DUP_INSPECT]` | `legacy_jrdb_cha_dup_inspect` |
+| jrdb_daily_403_probe_issue.yml | `[JRDB_DAILY_403_PROBE]` | `legacy_jrdb_daily_403_probe` |
+| jrdb_prerace_duplicate_inspect_issue.yml | `[JRDB_PRERACE_DUP_INSPECT]` | `legacy_jrdb_prerace_dup_inspect` |
+| jrdb_ability_compare_issue.yml | `[JRDB_ABILITY_COMPARE]` | `legacy_jrdb_ability_compare` |
+| jrdb_ukc_availability_probe_issue.yml | `[JRDB_UKC_AVAILABILITY_PROBE]` | `legacy_jrdb_ukc_availability_probe` |
+| jrdb_debut_ability_snapshot_audit_issue.yml | `[JRDB_DEBUT_ABILITY_SNAPSHOT_AUDIT]` | `legacy_jrdb_debut_ability_snapshot_audit` |
+| jrdb_post_race_parquet_refresh_issue.yml | `[JRDB_POST_RACE_PARQUET_REFRESH]` | `legacy_jrdb_post_race_parquet_refresh` |
+| jrdb_debut_ability_coverage_issue.yml | `[JRDB_DEBUT_ABILITY_COVERAGE]` | `legacy_jrdb_debut_ability_coverage` |
+
+### Local validation
+
+- YAML parse (including full run-name expression), exact normalized comparison of 25 jobs / 266 original steps, 26 credential-bearing steps, no altered Secret bindings or permissions.
+- Existing Router resolver offline: 78 title variants, all correct.
+- Executable GitHub-script mock: 393 accepted/rejected cases, including forged dispatch actor, wrong target/owner/request ID, closed or changed Issue, wrong manual prefix. No external authentication performed.
+- Registry: old 52 entries retained, 26 appended; 78 entries / 75 distinct target workflows. No router core change. Expected issue-event records: 22 (Router 1 + legacy 21), target repository_dispatch separate.
+- Remaining after wave 2: 11 extra write-permission workflows, 10 special/one-off workflows. No legacy removal or production invocation.
+- Actual Actions validation and measured fan-out recorded separately below after deployment. This wave does not claim real credential-consuming business runtime verification.

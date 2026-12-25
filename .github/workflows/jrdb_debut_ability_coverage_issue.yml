@@ -1,21 +1,82 @@
 name: JRDB Debut Ability development coverage via Issue
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_jrdb_debut_ability_coverage]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: legacy_jrdb_debut_ability_coverage-issue-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   coverage:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[JRDB_DEBUT_ABILITY_COVERAGE]')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_debut_ability_coverage_issue.yml' &&
+      (startsWith(github.event.client_payload.title, '[JRDB_DEBUT_ABILITY_COVERAGE]'))) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[JRDB_DEBUT_ABILITY_COVERAGE]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_debut_ability_coverage_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -59,7 +120,7 @@ jobs:
       - name: Report 2010-2023 structural coverage
         run: python horse-racing/jrdb/src/report_jrdb_debut_ability_coverage.py --db /tmp/jrdb_debut_coverage/debut_snapshot.sqlite --from-year 2010 --to-year 2023 --out /tmp/jrdb_debut_coverage/report/debut_coverage_2010_2023.json
       - name: Build lightweight result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         run: |
           python - <<'PY'
           import json
@@ -74,14 +135,16 @@ jobs:
           Path('/tmp/jrdb_debut_coverage/report/workflow_result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
           PY
       - name: Upload artifact
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: jrdb-debut-ability-coverage-${{ github.run_id }}
           path: /tmp/jrdb_debut_coverage/report
           if-no-files-found: warn
       - name: Comment result
-        if: always()
+        env:
+          ROUTER_ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -93,4 +156,4 @@ jobs:
               const compact={status:r.status,run_id:r.run_id,head_sha:r.head_sha,audit_status:r.audit_status,violations:r.violations,aggregate:r.aggregate,predictive_metrics_computed:false,'2024_2025_predictive_metrics_inspected':false,model_selected:false};
               body='JRDB_DEBUT_ABILITY_COVERAGE_RESULT\n```json\n'+JSON.stringify(compact,null,2)+'\n```';
             }
-            await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:context.issue.number,body});
+            await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:Number(process.env.ROUTER_ISSUE_NUMBER),body});

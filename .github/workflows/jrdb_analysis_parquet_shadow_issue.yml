@@ -1,8 +1,23 @@
 name: JRDB Analysis Parquet shadow migration
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_jrdb_analysis_parquet_shadow, legacy_jrdb_analysis_v14_shadow, legacy_racenote_trend_smoke]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
+      route_prefix:
+        description: Exact request prefix
+        type: choice
+        required: true
+        options:
+          - '[JRDB_ANALYSIS_PARQUET_SHADOW]'
+          - '[JRDB_ANALYSIS_V14_SHADOW]'
+          - '[RACENOTE_TREND_SMOKE]'
 
 permissions:
   contents: read
@@ -11,12 +26,69 @@ permissions:
 env:
   ISSUE_PREFIX: "[JRDB_ANALYSIS_PARQUET_SHADOW]"
 
+concurrency:
+  group: legacy_jrdb_analysis_parquet_shadow-issue-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   migrate:
-    if: startsWith(github.event.issue.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]') || startsWith(github.event.issue.title, '[JRDB_ANALYSIS_V14_SHADOW]')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_analysis_parquet_shadow_issue.yml' &&
+      (startsWith(github.event.client_payload.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]') || startsWith(github.event.client_payload.title, '[JRDB_ANALYSIS_V14_SHADOW]'))) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113' && (inputs.route_prefix == '[JRDB_ANALYSIS_PARQUET_SHADOW]' || inputs.route_prefix == '[JRDB_ANALYSIS_V14_SHADOW]')))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[JRDB_ANALYSIS_PARQUET_SHADOW]","[JRDB_ANALYSIS_V14_SHADOW]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_analysis_parquet_shadow_issue.yml'
+          MANUAL_ROUTE_PREFIX: ${{ inputs.route_prefix }}
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : process.env.MANUAL_ROUTE_PREFIX;
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -27,7 +99,7 @@ jobs:
 
       - name: Validate request
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
         run: |
           set -euo pipefail
           mkdir -p .shadow
@@ -73,7 +145,7 @@ jobs:
           cp "${databases[0]}" .shadow/analysis.sqlite
 
       - name: Build and audit immutable Parquet shadow generation
-        if: startsWith(github.event.issue.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]')
+        if: ${{ steps.router_request.outcome == 'success' && (startsWith(steps.router_request.outputs.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]')) }}
         env:
           PYTHONPATH: tools/data-storage
         run: |
@@ -102,16 +174,16 @@ jobs:
           PY
 
       - name: Run v1.4 shadow rebuild
-        if: startsWith(github.event.issue.title, '[JRDB_ANALYSIS_V14_SHADOW]')
+        if: ${{ steps.router_request.outcome == 'success' && (startsWith(steps.router_request.outputs.title, '[JRDB_ANALYSIS_V14_SHADOW]')) }}
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
           JRDB_USER: ${{ secrets.JRDB_USER }}
           JRDB_PASSWORD: ${{ secrets.JRDB_PASSWORD }}
         run: |
           python horse-racing/jrdb/src/run_jrdb_analysis_v1_4_shadow_issue.py --issue-body "$ISSUE_BODY" --work-dir .v14
 
       - name: Upload shadow artifacts
-        if: startsWith(github.event.issue.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]')
+        if: ${{ steps.router_request.outcome == 'success' && (startsWith(steps.router_request.outputs.title, '[JRDB_ANALYSIS_PARQUET_SHADOW]')) }}
         uses: actions/upload-artifact@v4
         with:
           name: jrdb-analysis-parquet-shadow-${{ github.run_id }}
@@ -125,7 +197,7 @@ jobs:
             .shadow/analysis-parquet/metadata/*.parquet
 
       - name: Upload v1.4 shadow candidate
-        if: startsWith(github.event.issue.title, '[JRDB_ANALYSIS_V14_SHADOW]') && always()
+        if: ${{ steps.router_request.outcome == 'success' && (startsWith(steps.router_request.outputs.title, '[JRDB_ANALYSIS_V14_SHADOW]') && always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: jrdb-analysis-v1-4-shadow-${{ github.run_id }}
@@ -142,21 +214,30 @@ jobs:
             .v14/parquet/metadata/*.parquet
 
       - name: Comment result
-        if: always()
+        env:
+          ROUTER_ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
+          ROUTER_ISSUE_TITLE: ${{ steps.router_request.outputs.title }}
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/github-script@v7
         with:
           script: |
-            const isV14 = context.payload.issue.title.startsWith('[JRDB_ANALYSIS_V14_SHADOW]');
+            const isV14 = process.env.ROUTER_ISSUE_TITLE.startsWith('[JRDB_ANALYSIS_V14_SHADOW]');
             const label = isV14 ? 'JRDB Analysis v1.4 shadow rebuild' : 'JRDB Analysis Parquet shadow migration';
             const body = `${label} finished.\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nThis workflow does not update Drive canonical pointers, Fact Lite release, or Pages.`;
-            await github.rest.issues.createComment({owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body});
+            await github.rest.issues.createComment({owner: context.repo.owner, repo: context.repo.repo, issue_number: Number(process.env.ROUTER_ISSUE_NUMBER), body});
 
 
 
   racenote_trend_smoke:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[RACENOTE_TREND_SMOKE]')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_analysis_parquet_shadow_issue.yml' &&
+      (startsWith(github.event.client_payload.title, '[RACENOTE_TREND_SMOKE]'))) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113' && (inputs.route_prefix == '[RACENOTE_TREND_SMOKE]')))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -164,6 +245,51 @@ jobs:
       contents: read
       issues: write
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[RACENOTE_TREND_SMOKE]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_analysis_parquet_shadow_issue.yml'
+          MANUAL_ROUTE_PREFIX: ${{ inputs.route_prefix }}
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : process.env.MANUAL_ROUTE_PREFIX;
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -180,7 +306,7 @@ jobs:
 
       - name: Run RaceNote Trend smoke
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
           GH_TOKEN: ${{ github.token }}
           JRDB_USER: ${{ secrets.JRDB_USER }}
           JRDB_PASSWORD: ${{ secrets.JRDB_PASSWORD }}
@@ -188,7 +314,7 @@ jobs:
           python horse-racing/jrdb/racenote/src/run_racenote_trend_smoke_issue.py             --issue-body "$ISSUE_BODY"             --work-dir .trend-smoke
 
       - name: Upload Trend smoke artifacts
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: racenote-trend-smoke-${{ github.run_id }}
@@ -201,13 +327,15 @@ jobs:
             .trend-smoke/trend_smoke_output.md
 
       - name: Comment result
-        if: always()
+        env:
+          ROUTER_ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/github-script@v7
         with:
           script: |
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: context.issue.number,
+              issue_number: Number(process.env.ROUTER_ISSUE_NUMBER),
               body: `RaceNote Trend smoke finished.\n\nRun: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
             });

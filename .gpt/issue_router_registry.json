@@ -469,6 +469,240 @@
       "owner_only": true,
       "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
       "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_ABILITY_SNAPSHOT_AUDIT]",
+      "event_type": "legacy_jrdb_ability_snapshot_audit",
+      "workflow": ".github/workflows/jrdb_ability_snapshot_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_ABILITY_HOLDOUT]",
+      "event_type": "legacy_jrdb_ability_holdout",
+      "workflow": ".github/workflows/jrdb_ability_holdout_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_LEGACY_SOURCE_PROBE]",
+      "event_type": "legacy_jrdb_legacy_source_probe",
+      "workflow": ".github/workflows/jrdb_legacy_source_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[DATA_STORAGE_FALLBACK]",
+      "event_type": "legacy_data_storage_fallback",
+      "workflow": ".github/workflows/data_storage_fallback_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_ANALYSIS_WIN5_MIGRATE]",
+      "event_type": "legacy_jrdb_analysis_win5_migrate",
+      "workflow": ".github/workflows/jrdb_analysis_win5_migrate_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_RUNPERF_HOLDOUT]",
+      "event_type": "legacy_jrdb_runperf_holdout",
+      "workflow": ".github/workflows/jrdb_runperf_holdout_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_POST_RACE_REFRESH]",
+      "event_type": "legacy_jrdb_post_race_refresh",
+      "workflow": ".github/workflows/jrdb_post_race_refresh_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_BAC_DUP_INSPECT]",
+      "event_type": "legacy_jrdb_bac_dup_inspect",
+      "workflow": ".github/workflows/jrdb_bac_duplicate_inspect_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_RUNPERF_COMPARE]",
+      "event_type": "legacy_jrdb_runperf_compare",
+      "workflow": ".github/workflows/jrdb_runperf_compare_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_LEGACY_DAILY_ANNUALIZE_REQUEST]",
+      "event_type": "legacy_jrdb_legacy_daily_annualize_request",
+      "workflow": ".github/workflows/jrdb_legacy_daily_annualize_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[EVAL_JRDB_DATASET]",
+      "event_type": "legacy_eval_jrdb_dataset",
+      "workflow": ".github/workflows/eval_jrdb_dataset_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_POST_RACE_PARQUET_DRY_RUN]",
+      "event_type": "legacy_jrdb_post_race_parquet_dry_run",
+      "workflow": ".github/workflows/jrdb_post_race_parquet_dry_run_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_RUNPERF_AUDIT]",
+      "event_type": "legacy_jrdb_runperf_audit",
+      "workflow": ".github/workflows/jrdb_runperf_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_DOCUMENT_FETCH]",
+      "event_type": "legacy_jrdb_document_fetch",
+      "workflow": ".github/workflows/jrdb_document_fetch_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_OFFICIAL_ABILITY_AUDIT]",
+      "event_type": "legacy_jrdb_official_ability_audit",
+      "workflow": ".github/workflows/jrdb_official_existing_ability_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_ANALYSIS_PARQUET_SHADOW]",
+      "event_type": "legacy_jrdb_analysis_parquet_shadow",
+      "workflow": ".github/workflows/jrdb_analysis_parquet_shadow_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_ANALYSIS_V14_SHADOW]",
+      "event_type": "legacy_jrdb_analysis_v14_shadow",
+      "workflow": ".github/workflows/jrdb_analysis_parquet_shadow_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[RACENOTE_TREND_SMOKE]",
+      "event_type": "legacy_racenote_trend_smoke",
+      "workflow": ".github/workflows/jrdb_analysis_parquet_shadow_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_CHA_DUP_INSPECT]",
+      "event_type": "legacy_jrdb_cha_dup_inspect",
+      "workflow": ".github/workflows/jrdb_cha_duplicate_inspect_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_DAILY_403_PROBE]",
+      "event_type": "legacy_jrdb_daily_403_probe",
+      "workflow": ".github/workflows/jrdb_daily_403_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_PRERACE_DUP_INSPECT]",
+      "event_type": "legacy_jrdb_prerace_dup_inspect",
+      "workflow": ".github/workflows/jrdb_prerace_duplicate_inspect_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_ABILITY_COMPARE]",
+      "event_type": "legacy_jrdb_ability_compare",
+      "workflow": ".github/workflows/jrdb_ability_compare_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_UKC_AVAILABILITY_PROBE]",
+      "event_type": "legacy_jrdb_ukc_availability_probe",
+      "workflow": ".github/workflows/jrdb_ukc_availability_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_DEBUT_ABILITY_SNAPSHOT_AUDIT]",
+      "event_type": "legacy_jrdb_debut_ability_snapshot_audit",
+      "workflow": ".github/workflows/jrdb_debut_ability_snapshot_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_POST_RACE_PARQUET_REFRESH]",
+      "event_type": "legacy_jrdb_post_race_parquet_refresh",
+      "workflow": ".github/workflows/jrdb_post_race_parquet_refresh_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_DEBUT_ABILITY_COVERAGE]",
+      "event_type": "legacy_jrdb_debut_ability_coverage",
+      "workflow": ".github/workflows/jrdb_debut_ability_coverage_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave2"
     }
   ]
 }
