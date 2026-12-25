@@ -107,3 +107,15 @@ These retain their existing triggers until individual compatibility/lifecycle re
 - No production execution, branch deletion, historical run deletion or legacy workflow retirement in this wave.
 - Expected opened-Issue run records for unrelated smoke: 46 (Router + 45 legacy; previously 83), excluding target repository_dispatch run. Actual GitHub execution must confirm before claiming measured reduction.
 - Phase 3-A4 remains PARTIAL until remaining routes are safely classified/migrated and representative runtime verification completes.
+
+## Runtime verification and correction
+
+- Wave 1 deployment: `f0d1cba7093432d24ac1524f54482f39988e3909`. Initial push exposed invalid YAML run-name semantics: an unquoted space before # in the manual run-name expression caused the remainder to be parsed as a YAML comment. 37 workflow validation-only push failure records were observed, not executed business jobs.
+- Fixed in `96158e3a9966c07b20c441d3b0216b40ca7969b1` by removing the hash character. All 37 run-name expressions parsed in full, original structural/Router/mock JS tests repeated and passed, and all 37 files read back byte-identically. Fixed commit push workflow list: only pre-existing Common data storage CI, [run 51708817544](https://github.com/yukki0113/GPT/actions/runs/51708817544), success; no workflow validation failure records.
+- Exactly one existing synthetic regression request: [Issue #2863](https://github.com/yukki0113/GPT/issues/2863), creator yukki0113. No second Issue/retry. Its opened-event Router run started on the first deployment; subsequent repository_dispatch target used the corrected main commit.
+- Actual issue-event run records for the exact title: **46** (1 Router success + 45 skipped), versus baseline 83 (1 success + 82 skipped). Reduction 37/83 = 44.6% of all Issue records; 37/82 = 45.1% of skipped records.
+- [Router run 51708704596](https://github.com/yukki0113/GPT/actions/runs/51708704596) success/attempt 1, [RESULT](https://github.com/yukki0113/GPT/issues/2863#issuecomment-8053315800) dispatch accepted.
+- [RunPerf target run 51708834691](https://github.com/yukki0113/GPT/actions/runs/51708834691) repository_dispatch, corrected head, success/attempt 1. New request guard and existing synthetic tests succeeded; [RESULT](https://github.com/yukki0113/GPT/issues/2863#issuecomment-8053333465) PASS. Issue closed/completed automatically. 
+- No production job intentionally invoked; Common data storage CI ran on the changed workflow path, using default test-only push settings. No real data or publication in the synthetic Issue test.
+- Wave 1 **PASS for representative routed regression and measured reduction**; all 37 business workloads individually are not runtime-verified. Manual fallback is mock tested only. No arbitrary retry or wholesale disablement of remaining workflows.
+- Remaining 45 by mutually exclusive review group: 11 additional write permissions, 24 external secrets (without additional write permissions), 10 other complex/one-off paths. Phase 3-A4 overall remains **PARTIAL**; do not proceed to Phase 3-A5 as though consolidation were complete. Separate review/migration waves required.
