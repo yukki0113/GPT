@@ -1,0 +1,186 @@
+name: Shared runtime router synthetic smoke
+run-name: Shared runtime smoke issue #${{ github.event.client_payload.issue_number }} request ${{ github.event.client_payload.request_id }}
+on:
+  repository_dispatch:
+    types: [shared_runtime_smoke]
+permissions:
+  contents: read
+  issues: write
+  actions: read
+concurrency:
+  group: shared-runtime-smoke-${{ github.event.client_payload.issue_number }}
+  cancel-in-progress: false
+jobs:
+  synthetic-smoke:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate router payload and Issue identity
+        id: identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', path], text=True))
+
+          payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())['client_payload']
+          require(payload.get('source') == 'issue_router' and payload.get('router_version') == '1.0', 'Invalid router source/version')
+          require(payload.get('target_workflow') == '.github/workflows/shared_runtime_smoke.yml', 'Invalid target workflow')
+          require(payload.get('issue_actor') == 'yukki0113', 'Invalid payload owner')
+          number = payload.get('issue_number')
+          router_run_id = payload.get('router_run_id')
+          request_id = payload.get('request_id')
+          require(type(number) is int and number > 0, 'Invalid issue number')
+          require(type(router_run_id) is int and router_run_id > 0, 'Invalid router run ID')
+          require(isinstance(request_id, str) and re.fullmatch(r'[A-Za-z0-9._-]{1,80}', request_id), 'Invalid request ID')
+          title = '[SHARED_RUNTIME_SMOKE] ' + request_id
+          require(payload.get('title') == title, 'Invalid title')
+          repo = os.environ['GITHUB_REPOSITORY']
+          issue = api(f'repos/{repo}/issues/{number}')
+          require(issue.get('number') == number and issue.get('state') == 'open' and 'pull_request' not in issue, 'Issue is not an open request')
+          require(issue.get('user', {}).get('login') == 'yukki0113' and issue.get('title') == title, 'Issue identity mismatch')
+          router_run = api(f'repos/{repo}/actions/runs/{router_run_id}')
+          require(router_run.get('path') == '.github/workflows/issue_router.yml' and router_run.get('event') == 'issues', 'Unrecognized router run')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'issue_number={number}\nrequest_id={request_id}\nrouter_run_id={router_run_id}\n')
+          # No API mutation before identity is verified.
+          PY
+      - name: Validate synthetic-only request body
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.identity.outputs.issue_number }}
+          REQUEST_ID: ${{ steps.identity.outputs.request_id }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          def no_duplicates(pairs):
+              result = {}
+              for k, v in pairs:
+                  if k in result:
+                      raise ValueError('Duplicate JSON key')
+                  result[k] = v
+              return result
+          issue = json.loads(subprocess.check_output([
+              'gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{os.environ['ISSUE_NUMBER']}"
+          ], text=True))
+          body = json.loads(issue.get('body') or '', object_pairs_hook=no_duplicates)
+          if not isinstance(body, dict) or type(body.get('schema_version')) is not int or body != {
+              'schema_version': 1, 'request_id': os.environ['REQUEST_ID'], 'mode': 'synthetic_only'
+          }:
+              raise SystemExit('Invalid synthetic-only request body')
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned runtime
+        id: dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke-venv"
+          "$RUNNER_TEMP/smoke-venv/bin/python" -m pip install --only-binary=:all: --no-deps duckdb==2.0.1 pyarrow==25.0.1 numpy==2.2.4
+      - name: Generate and independently read synthetic Parquet
+        id: fixture
+        env:
+          ISSUE_NUMBER: ${{ steps.identity.outputs.issue_number }}
+          REQUEST_ID: ${{ steps.identity.outputs.request_id }}
+          ROUTER_RUN_ID: ${{ steps.identity.outputs.router_run_id }}
+        run: |
+          "$RUNNER_TEMP/smoke-venv/bin/python" - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from importlib.metadata import version
+          import duckdb, numpy as np, pyarrow as pa, pyarrow.parquet as pq
+
+          versions = {p: version(p) for p in ('duckdb', 'pyarrow', 'numpy')}
+          if versions != {'duckdb': '2.0.1', 'pyarrow': '25.0.1', 'numpy': '2.2.4'}:
+              raise SystemExit('Runtime version mismatch')
+          out = Path(os.environ['RUNNER_TEMP']) / 'shared-runtime-smoke'
+          out.mkdir(exist_ok=False)
+          path = out / 'synthetic.parquet'
+          pq.write_table(pa.table({'value': np.array([11, 23, 37], dtype=np.int64)}), path, compression='zstd')
+          with duckdb.connect(':memory:') as con:
+              count, total = con.execute('SELECT COUNT(*), SUM(value) FROM read_parquet(?)', [str(path)]).fetchone()
+              values = con.execute('SELECT value FROM read_parquet(?) ORDER BY value', [str(path)]).fetchall()
+          if (count, total) != (3, 71) or values != [(11,), (23,), (37,)]:
+              raise SystemExit('Synthetic fixture verification failed')
+          receipt = {
+              'schema_version': 1, 'mode': 'synthetic_only', 'status': 'success',
+              'issue_number': int(os.environ['ISSUE_NUMBER']),
+              'request_id': os.environ['REQUEST_ID'],
+              'router_run_id': int(os.environ['ROUTER_RUN_ID']),
+              'run_id': int(os.environ['GITHUB_RUN_ID']),
+              'source_commit': os.environ['GITHUB_SHA'],
+              'artifact_name': 'shared-runtime-smoke-' + os.environ['GITHUB_RUN_ID'],
+              'versions': versions, 'row_count': count, 'value_sum': total,
+              'file': {'name': path.name, 'size_bytes': path.stat().st_size,
+                       'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+          }
+          (out / 'receipt.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: shared-runtime-smoke-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/shared-runtime-smoke/synthetic.parquet
+            ${{ runner.temp }}/shared-runtime-smoke/receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report verified request result
+        if: always() && steps.identity.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.identity.outputs.issue_number }}
+          REQUEST_ID: ${{ steps.identity.outputs.request_id }}
+          ROUTER_RUN_ID: ${{ steps.identity.outputs.router_run_id }}
+          REQUEST_OUTCOME: ${{ steps.request.outcome }}
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          FIXTURE_OUTCOME: ${{ steps.fixture.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          e = os.environ
+          number = e['ISSUE_NUMBER']
+          repo = e['GITHUB_REPOSITORY']
+          run_id = int(e['GITHUB_RUN_ID'])
+          # Recheck Issue identity before any write; do not touch repurposed/closed Issues.
+          issue = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/issues/{number}'], text=True))
+          if (issue.get('state') != 'open' or issue.get('number') != int(number)
+              or issue.get('user', {}).get('login') != 'yukki0113'
+              or issue.get('title') != '[SHARED_RUNTIME_SMOKE] ' + e['REQUEST_ID']
+              or 'pull_request' in issue):
+              raise SystemExit('Issue changed; no comment or close')
+          success = all(e[k] == 'success' for k in ('REQUEST_OUTCOME', 'DEPENDENCIES_OUTCOME', 'FIXTURE_OUTCOME', 'UPLOAD_OUTCOME')) and e['ARTIFACT_ID'].isdigit()
+          if success:
+              receipt = Path(e['RUNNER_TEMP']) / 'shared-runtime-smoke' / 'receipt.json'
+              result = json.loads(receipt.read_text())
+              result['artifact_id'] = int(e['ARTIFACT_ID'])
+          else:
+              result = {'schema_version': 1, 'mode': 'synthetic_only', 'status': 'failure',
+                        'issue_number': int(number), 'request_id': e['REQUEST_ID'],
+                        'router_run_id': int(e['ROUTER_RUN_ID']), 'run_id': run_id,
+                        'failure_class': 'REQUEST_INVALID' if e['REQUEST_OUTCOME'] == 'failure' else 'IMPLEMENTATION_ERROR',
+                        'failed_step': next((k for k in ('REQUEST_OUTCOME', 'DEPENDENCIES_OUTCOME', 'FIXTURE_OUTCOME', 'UPLOAD_OUTCOME') if e[k] != 'success'), 'ARTIFACT_ID'),
+                        'retryable': False}
+          result['run_url'] = f"{e['GITHUB_SERVER_URL']}/{repo}/actions/runs/{run_id}"
+          comment = 'SHARED_RUNTIME_SMOKE_RESULT\n' + chr(96)*3 + 'json\n' + json.dumps(result, indent=2, sort_keys=True) + '\n' + chr(96)*3 + '\n'
+          subprocess.run(['gh', 'issue', 'comment', number, '--repo', repo, '--body', comment], check=True)
+          if success:
+              subprocess.run(['gh', 'issue', 'close', number, '--repo', repo, '--reason', 'completed'], check=True)
+          elif e['REQUEST_OUTCOME'] == 'failure':
+              subprocess.run(['gh', 'issue', 'close', number, '--repo', repo, '--reason', 'not planned'], check=True)
+          if not success:
+              raise SystemExit('Synthetic smoke failed; see RESULT and run')
+          PY

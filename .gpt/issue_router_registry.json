@@ -127,6 +127,15 @@
       "owner_only": true,
       "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
       "migration_status": "oneoff-verified-bac-repair"
+    },
+    {
+      "prefix": "[SHARED_RUNTIME_SMOKE]",
+      "event_type": "shared_runtime_smoke",
+      "workflow": ".github/workflows/shared_runtime_smoke.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
+      "migration_status": "synthetic-smoke"
     }
   ]
 }
