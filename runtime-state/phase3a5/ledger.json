@@ -1,0 +1,8 @@
+{
+  "schema": "phase3a5-synthetic-only",
+  "key": "synthetic-cycle-001",
+  "resource": "synthetic-resource",
+  "state": "EMPTY",
+  "owner": null,
+  "revision": 0
+}
