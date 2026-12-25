@@ -165,6 +165,50 @@ class Outcome(str, Enum):
     UNKNOWN = "UNKNOWN"           # ambiguous external outcome
 
 
+class SourceStatus(str, Enum):
+    VALID = "VALID"
+    EXPECTED_MISSING = "EXPECTED_MISSING"
+    AUTH_ERROR = "AUTH_ERROR"
+    TRANSPORT_EXHAUSTED = "TRANSPORT_EXHAUSTED"
+    INVALID = "INVALID"
+    AMBIGUOUS = "AMBIGUOUS"
+
+
+def classify_source(*, http_status: int | None, validated: bool = False,
+                    confirmed_expected_missing: bool = False,
+                    ambiguous_side_effect: bool = False) -> SourceStatus:
+    """Synthetic classifier. Caller must establish actual endpoint/date and validity.
+
+    An HTTP 404 alone is never evidence of publication timing. Transport retries
+    belong to the acquisition adapter; do not turn them into data-ready retries.
+    """
+    if ambiguous_side_effect:
+        return SourceStatus.AMBIGUOUS
+    if http_status in (401, 403):
+        return SourceStatus.AUTH_ERROR
+    if http_status == 404 and confirmed_expected_missing:
+        return SourceStatus.EXPECTED_MISSING
+    if http_status is None or http_status == 429 or 500 <= http_status <= 599:
+        return SourceStatus.TRANSPORT_EXHAUSTED
+    if http_status == 200 and validated:
+        return SourceStatus.VALID
+    return SourceStatus.INVALID
+
+
+def classify_required_sources(expected: tuple[str, ...], observed: dict[str, SourceStatus]) -> Outcome:
+    """All required files must validate; missing/extra evidence is not readiness."""
+    if any(value is SourceStatus.AMBIGUOUS for value in observed.values()):
+        return Outcome.UNKNOWN
+    if not expected or len(set(expected)) != len(expected) or set(expected) != set(observed):
+        return Outcome.FAILED_SAFE
+    if any(not isinstance(value, SourceStatus) or value not in
+           (SourceStatus.VALID, SourceStatus.EXPECTED_MISSING) for value in observed.values()):
+        return Outcome.FAILED_SAFE
+    if any(value is SourceStatus.EXPECTED_MISSING for value in observed.values()):
+        return Outcome.NOT_READY
+    return Outcome.READY
+
+
 class LocalStore:
     """SQLite reference only. No automatic recovery or stale claim stealing."""
     def __init__(self, path: str | Path):
@@ -174,9 +218,12 @@ class LocalStore:
         with closing(self._connect()) as conn:
             conn.execute("""CREATE TABLE IF NOT EXISTS jobs(
                 key TEXT PRIMARY KEY, resource TEXT NOT NULL, owner TEXT NOT NULL,
-                policy TEXT NOT NULL, state TEXT NOT NULL, updated TEXT NOT NULL,
+                policy TEXT NOT NULL, heartbeat_seconds INTEGER NOT NULL,
+                state TEXT NOT NULL, updated TEXT NOT NULL,
                 attempts INTEGER NOT NULL DEFAULT 0, retry_at TEXT,
                 receipt TEXT, revision INTEGER NOT NULL DEFAULT 1)""")
+            if "heartbeat_seconds" not in {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}:
+                raise ValueError("unsupported synthetic ledger schema; do not migrate active claims")
             conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS active_resource
                 ON jobs(resource) WHERE state NOT IN ('COMPLETE','FAILED_SAFE')""")
 
@@ -205,9 +252,9 @@ class LocalStore:
         return row
 
     @staticmethod
-    def _stale(row, policy, now):
+    def _stale(row, now):
         elapsed = utc(now) - datetime.fromisoformat(row["updated"])
-        return elapsed < timedelta(0) or elapsed >= timedelta(seconds=policy.heartbeat_seconds)
+        return elapsed < timedelta(0) or elapsed >= timedelta(seconds=row["heartbeat_seconds"])
 
     def get(self, work: Work):
         conn = self._connect()
@@ -225,18 +272,18 @@ class LocalStore:
                 if row["state"] == "COMPLETE":
                     return Decision.DUPLICATE_COMPLETE
                 # Never implicitly resume even for same nonce; use explicit transition.
-                if row["state"] in ("FAILED_SAFE", "NEEDS_REVIEW") or row["policy"] != policy.fingerprint or self._stale(row, policy, now):
+                if row["state"] in ("FAILED_SAFE", "NEEDS_REVIEW") or row["policy"] != policy.fingerprint or self._stale(row, now):
                     return Decision.NEEDS_REVIEW
                 return Decision.BUSY
             other = conn.execute("SELECT * FROM jobs WHERE resource=? AND state NOT IN ('COMPLETE','FAILED_SAFE')", (work.resource,)).fetchone()
             if other:
                 # Owner policy may differ: do not use contender's TTL to steal or release.
-                return Decision.NEEDS_REVIEW if other["state"] == "NEEDS_REVIEW" else Decision.BUSY
+                return Decision.NEEDS_REVIEW if other["state"] == "NEEDS_REVIEW" or self._stale(other, now) else Decision.BUSY
             d = decide(policy, now)
             if d != Decision.ALLOW:
                 return d
-            conn.execute("INSERT INTO jobs(key,resource,owner,policy,state,updated) VALUES(?,?,?,?,?,?)",
-                         (work.key, work.resource, owner, policy.fingerprint, "CLAIMED", now.isoformat()))
+            conn.execute("INSERT INTO jobs(key,resource,owner,policy,heartbeat_seconds,state,updated) VALUES(?,?,?,?,?,?,?)",
+                         (work.key, work.resource, owner, policy.fingerprint, policy.heartbeat_seconds, "CLAIMED", now.isoformat()))
             return Decision.ALLOW
         return self._transaction(action)
 
@@ -244,7 +291,7 @@ class LocalStore:
         now = utc(now)
         def action(conn):
             row = self._get(conn, work, owner, policy)
-            if row["state"] not in ("CLAIMED", "WAITING_FOR_DATA") or self._stale(row, policy, now):
+            if row["state"] not in ("CLAIMED", "WAITING_FOR_DATA") or self._stale(row, now):
                 return Decision.NEEDS_REVIEW
             d = decide(policy, now, started=row["attempts"] > 0)
             if d != Decision.ALLOW:
@@ -269,7 +316,7 @@ class LocalStore:
             if row["state"] != "RUNNING":
                 raise ValueError("no active attempt")
             retry_at = None
-            if self._stale(row, policy, now) or outcome == Outcome.UNKNOWN:
+            if self._stale(row, now) or outcome == Outcome.UNKNOWN:
                 state = "NEEDS_REVIEW"
             elif outcome == Outcome.NOT_READY:
                 next_time = now + timedelta(seconds=policy.retry_interval_seconds)
@@ -292,7 +339,7 @@ class LocalStore:
         now = utc(now)
         def action(conn):
             row = self._get(conn, work, owner, policy)
-            if row["state"] != "VERIFYING" or self._stale(row, policy, now):
+            if row["state"] != "VERIFYING" or self._stale(row, now):
                 return Decision.NEEDS_REVIEW
             d = decide(policy, now, started=True)
             if d == Decision.ALLOW:
@@ -311,7 +358,7 @@ class LocalStore:
             row = self._get(conn, work, owner, policy)
             if row["state"] != "PUBLISH_INTENT":
                 raise ValueError("publication intent required")
-            state = "COMPLETE" if verified and not self._stale(row, policy, now) else "NEEDS_REVIEW"
+            state = "COMPLETE" if verified and not self._stale(row, now) else "NEEDS_REVIEW"
             conn.execute("UPDATE jobs SET state=?, updated=?, receipt=?, revision=revision+1 WHERE key=?",
                          (state, now.isoformat(), evidence, work.key))
             return state
@@ -321,7 +368,7 @@ class LocalStore:
         now = utc(now)
         def action(conn):
             row = self._get(conn, work, owner, policy)
-            if row["state"] in ("COMPLETE", "FAILED_SAFE", "NEEDS_REVIEW") or self._stale(row, policy, now):
+            if row["state"] in ("COMPLETE", "FAILED_SAFE", "NEEDS_REVIEW") or self._stale(row, now):
                 return Decision.NEEDS_REVIEW
             conn.execute("UPDATE jobs SET updated=?, revision=revision+1 WHERE key=?", (now.isoformat(), work.key))
             return Decision.ALLOW
@@ -335,7 +382,7 @@ class LocalStore:
             raise ValueError("confirmation required")
         def action(conn):
             row = self._get(conn, work, owner, policy)
-            if row["state"] not in ("CLAIMED", "WAITING_FOR_DATA", "VERIFYING") or self._stale(row, policy, now):
+            if row["state"] not in ("CLAIMED", "WAITING_FOR_DATA", "VERIFYING") or self._stale(row, now):
                 raise ValueError("unsafe release")
             conn.execute("UPDATE jobs SET state='FAILED_SAFE', updated=?, receipt=?, revision=revision+1 WHERE key=?",
                          (now.isoformat(), evidence, work.key))
