@@ -166,3 +166,13 @@ Baseline: `1211ab101912d6efc84aa5bcc19ffc6484d97f77`. Reviewed all 24 remaining 
 - Registry: old 52 entries retained, 26 appended; 78 entries / 75 distinct target workflows. No router core change. Expected issue-event records: 22 (Router 1 + legacy 21), target repository_dispatch separate.
 - Remaining after wave 2: 11 extra write-permission workflows, 10 special/one-off workflows. No legacy removal or production invocation.
 - Actual Actions validation and measured fan-out recorded separately below after deployment. This wave does not claim real credential-consuming business runtime verification.
+
+### Runtime evidence (wave 2)
+
+- Deployment [94709d8](https://github.com/yukki0113/GPT/commit/94709d8090df6583437806dbb0ccaead0ab6e007), atomic 26-file change, all 26 exact readback verified.
+- Push CI: [JRDB Analysis Parquet post-race tests 51709483573](https://github.com/yukki0113/GPT/actions/runs/51709483573) success; no invalid-workflow push records observed. It is a compile/regression-only workflow, no production publication.
+- [Issue #2864](https://github.com/yukki0113/GPT/issues/2864) one synthetic RunPerf smoke request by owner, no duplicate or rerun. Exact title: 22 issue-event records (21 skipped, Router 1 success) vs wave 1 46 and baseline 83. Separate target repository_dispatch run.
+- [Router 51709516921](https://github.com/yukki0113/GPT/actions/runs/51709516921) success, [Router RESULT](https://github.com/yukki0113/GPT/issues/2864#issuecomment-8053445278) accepted.
+- [Target 51709621832](https://github.com/yukki0113/GPT/actions/runs/51709621832) success/attempt 1 at wave 2 head, [RunPerf RESULT](https://github.com/yukki0113/GPT/issues/2864#issuecomment-8053467871) PASS, Issue closed/completed automatically.
+- 61/82 old direct workflows migrated, 21 remain. Issue-event fan-out reduction 61/83 (73.5%). Wave 2 representative routing/fan-out PASS. Existing regression suite PASS. New 24 credential-consuming business workflows and manual fallback were not executed live; their transport/guard behavior was locally tested with mock data and their unchanged bindings verified. No external authenticated requests, actual race-data acquisition or publication for test.
+- Phase 3-A4 overall PARTIAL. Next wave: 11 extra-write-permission workflows, then 10 special or one-off workflows. Phase 3-A5 not started.
