@@ -1,8 +1,15 @@
 name: JRDB Training Stage2b Parquet via Issue
 
+run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_jrdb_training_stage2b_parquet]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,15 +18,63 @@ permissions:
 env:
   REQUEST_PREFIX: '[JRDB_TRAINING_STAGE2B_PARQUET]'
 
+concurrency:
+  group: legacy_jrdb_training_stage2b_parquet-issue-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   stage2b-parquet:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[JRDB_TRAINING_STAGE2B_PARQUET]')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_training_stage2b_parquet_issue.yml') ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
     timeout-minutes: 180
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIX: '[JRDB_TRAINING_STAGE2B_PARQUET]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_training_stage2b_parquet_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefix = process.env.ROUTER_EXPECTED_PREFIX;
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout current main
         uses: actions/checkout@v4
         with:
@@ -33,7 +88,7 @@ jobs:
 
       - name: Parse request
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -169,7 +224,7 @@ jobs:
             --output /tmp/stage2b/report/stage2b_historical_regression.json
 
       - name: Build compact result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           RUN_ID: ${{ github.run_id }}
           HEAD_SHA: ${{ github.sha }}
@@ -220,7 +275,7 @@ jobs:
           PY
 
       - name: Upload reports
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         uses: actions/upload-artifact@v4
         with:
           name: jrdb-training-stage2b-parquet-${{ github.run_id }}
@@ -230,22 +285,22 @@ jobs:
           compression-level: 6
 
       - name: Comment result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue comment '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --body-file /tmp/comment.md
+        run: gh issue comment '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --body-file /tmp/comment.md
 
       - name: Close successful request
-        if: success()
+        if: ${{ steps.router_request.outcome == 'success' && (success()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue close '${{ github.event.issue.number }}' --repo '${{ github.repository }}' --reason completed
+        run: gh issue close '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' --reason completed
 
       - name: Comment fail-closed status
-        if: failure()
+        if: ${{ steps.router_request.outcome == 'success' && (failure()) }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          gh issue comment '${{ github.event.issue.number }}' --repo '${{ github.repository }}' \
+          gh issue comment '${{ steps.router_request.outputs.number }}' --repo '${{ github.repository }}' \
             --body "Stage2b Parquet canonical rerun failed closed. Historical workflow and frozen RL-T science were not changed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"

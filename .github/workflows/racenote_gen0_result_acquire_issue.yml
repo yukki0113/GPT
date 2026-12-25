@@ -1,8 +1,15 @@
 name: RaceNote Gen0 Result Acquire
 
+run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_racenote_gen0_result_acquire]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -19,11 +26,55 @@ env:
 jobs:
   acquire:
     if: >-
-      github.event.issue.user.login == 'yukki0113' &&
-      startsWith(github.event.issue.title, '[RACENOTE_GEN0_RESULT_ACQUIRE]')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/racenote_gen0_result_acquire_issue.yml') ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIX: '[RACENOTE_GEN0_RESULT_ACQUIRE]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/racenote_gen0_result_acquire_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefix = process.env.ROUTER_EXPECTED_PREFIX;
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout latest main
         uses: actions/checkout@v4
         with:
@@ -33,8 +84,8 @@ jobs:
       - name: Parse request
         id: request
         env:
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ steps.router_request.outputs.title }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
         run: |
           python - <<'PY'
           import json
@@ -132,10 +183,10 @@ jobs:
           compression-level: 6
 
       - name: Comment success and close Issue
-        if: success()
+        if: ${{ steps.router_request.outcome == 'success' && (success()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
           REQUEST_ID: ${{ steps.request.outputs.request_id }}
         run: |
           python - <<'PY'
@@ -180,10 +231,10 @@ jobs:
           PY
 
       - name: Comment failure
-        if: failure()
+        if: ${{ steps.router_request.outcome == 'success' && (failure()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
         run: |
           gh issue comment "$ISSUE_NUMBER" \
             --repo "$GITHUB_REPOSITORY" \

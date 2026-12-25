@@ -1,19 +1,76 @@
 name: racenote-archive-test-issue
 
+run-name: ${{ github.event.client_payload.title || format('Manual request #{0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_racenote_archive_test]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: legacy_racenote_archive_test-issue-${{ github.event.client_payload.issue_number || inputs.issue_number }}
+  cancel-in-progress: false
+
 jobs:
   test:
-    if: startsWith(github.event.issue.title, '[RACENOTE_ARCHIVE_TEST]')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/racenote_archive_test_issue.yml') ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIX: '[RACENOTE_ARCHIVE_TEST]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/racenote_archive_test_issue.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefix = process.env.ROUTER_EXPECTED_PREFIX;
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -47,7 +104,7 @@ jobs:
           exit $code
 
       - name: Comment result
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
           TEST_EXIT: ${{ steps.tests.outputs.exit_code }}
@@ -72,17 +129,17 @@ jobs:
               encoding='utf-8',
           )
           PY
-          gh issue comment "${{ github.event.issue.number }}" \
+          gh issue comment "${{ steps.router_request.outputs.number }}" \
             --repo "${{ github.repository }}" \
             --body-file /tmp/racenote_archive_test.md
 
       - name: Close test issue
-        if: always()
+        if: ${{ steps.router_request.outcome == 'success' && (always()) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue close "${{ github.event.issue.number }}" --repo "${{ github.repository }}"
+          gh issue close "${{ steps.router_request.outputs.number }}" --repo "${{ github.repository }}"
 
       - name: Fail workflow when regression failed
-        if: always() && steps.tests.outputs.exit_code != '0'
+        if: ${{ steps.router_request.outcome == 'success' && (always() && steps.tests.outputs.exit_code != '0') }}
         run: exit 1

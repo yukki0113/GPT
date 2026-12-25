@@ -1,0 +1,109 @@
+# Phase 3-A4 — Issue Router consolidation, wave 1 (2026-12-25 JST)
+
+Baseline: `37505bcb586b43b564edd762969a93dd7339cae4`. Repository workflow inventory: 316 YAML files (all trigger headers read). Phase 3-A3 actual Issue #2862 had 83 issue-event run records (Router success + 82 skipped). All 83 files were read in full. Existing registry had 15 routes / 14 target workflows; none of the 82 legacy workflow paths overlapped with those targets. No deletion or assumed retirement.
+
+## Wave 1
+
+37 single-job, single-prefix workflows with no additional write permission beyond issues:write, no non-GitHub secrets, and no event-context/manual special handling were selected. Change only trigger transport and request resolution, preserve original job name, steps, result/artifact contracts, permissions, existing concurrency, and business logic. Owner-only routing is enforced consistently, including workflows previously using prefix-only guards. Canonical prefix case required. Legacy titles with empty or free-text suffix remain accepted (single-line printable suffix <=256); new requests should use unique IDs. Issue body is fetched from the current Issue through GitHub API, not forwarded by router. Request title, open state, owner, issue number and router payload metadata validated before any old step; failure/always steps cannot write on rejected identity. Manual fallback accepts an existing open owner request Issue number, main only and owner actor only. Do not manually dispatch an already running request; use the existing retry policy.
+
+| Workflow | Prefix | New event |
+|---|---|---|
+| keibailuka_settlement_issue.yml | `[KEIBAILUKA_SETTLEMENT_REQUEST]` | `legacy_keibailuka_settlement_request` |
+| jrdb_newspaper_day_issue.yml | `[JRDB_NEWSPAPER_DAY_REQUEST]` | `legacy_jrdb_newspaper_day_request` |
+| racenote_mark_policy_research_v0_1.yml | `[RACENOTE_MARK_POLICY_V01]` | `legacy_racenote_mark_policy_v01` |
+| racenote_semantic_author_research_v0_2.yml | `[RACENOTE_SEMANTIC_AUTHOR_V02]` | `legacy_racenote_semantic_author_v02` |
+| jrdb_pwa_fact_lite_build.yml | `[JRDB_PWA_FACT_LITE_BUILD]` | `legacy_jrdb_pwa_fact_lite_build` |
+| jrdb_fact_lite_dual_shadow_issue.yml | `[JRDB_FACT_LITE_DUAL_SHADOW]` | `legacy_jrdb_fact_lite_dual_shadow` |
+| racenote_betting_audit_issue.yml | `[RACENOTE_BETTING_AUDIT_REQUEST]` | `legacy_racenote_betting_audit_request` |
+| jrdb_pwa_delivery_audit_issue.yml | `[JRDB_PWA_DELIVERY_AUDIT]` | `legacy_jrdb_pwa_delivery_audit` |
+| jrdb_debut_ability_smoke_issue.yml | `[JRDB_DEBUT_ABILITY_SMOKE]` | `legacy_jrdb_debut_ability_smoke` |
+| jrdb_warehouse_research_materialize_issue.yml | `[JRDB_WAREHOUSE_RESEARCH_MATERIALIZE]` | `legacy_jrdb_warehouse_research_materialize` |
+| nar_backfill_issue.yml | `[NAR_BACKFILL_REQUEST]` | `legacy_nar_backfill_request` |
+| racenote_archive_resolver_test_issue.yml | `[RACENOTE_ARCHIVE_RESOLVE_TEST]` | `legacy_racenote_archive_resolve_test` |
+| racenote_archive_test_issue.yml | `[RACENOTE_ARCHIVE_TEST]` | `legacy_racenote_archive_test` |
+| jrdb_training_stage2b_parquet_issue.yml | `[JRDB_TRAINING_STAGE2B_PARQUET]` | `legacy_jrdb_training_stage2b_parquet` |
+| keirin_historical_probe_issue.yml | `[KEIRIN_HISTORICAL_PROBE]` | `legacy_keirin_historical_probe` |
+| jrdb_official_existing_ability_smoke_issue.yml | `[JRDB_OFFICIAL_ABILITY_SMOKE]` | `legacy_jrdb_official_ability_smoke` |
+| racenote_semantic_pairwise_research_v0_2.yml | `[RACENOTE_SEMANTIC_PAIRWISE_V02]` | `legacy_racenote_semantic_pairwise_v02` |
+| racenote_gen0_g001_manifest_issue.yml | `[RACENOTE_GEN0_G001_MANIFEST]` | `legacy_racenote_gen0_g001_manifest` |
+| racenote_gen0_result_acquire_issue.yml | `[RACENOTE_GEN0_RESULT_ACQUIRE]` | `legacy_racenote_gen0_result_acquire` |
+| jrdb_newspaper_current_audit_issue.yml | `[JRDB_NEWSPAPER_CURRENT_AUDIT]` | `legacy_jrdb_newspaper_current_audit` |
+| keirin_historical_racelist_probe_issue.yml | `[KEIRIN_RACELIST_PROBE]` | `legacy_keirin_racelist_probe` |
+| racenote_gen0_3_day_author.yml | `[RACENOTE_GEN03_DAY_AUTHOR]` | `legacy_racenote_gen03_day_author` |
+| keirin_historical_structure_probe_issue.yml | `[KEIRIN_STRUCTURE_PROBE]` | `legacy_keirin_structure_probe` |
+| keibailuka_shadow_issue.yml | `[KEIBAILUKA_SHADOW_REQUEST]` | `legacy_keibailuka_shadow_request` |
+| keirin_historical_month_poc_issue.yml | `[KEIRIN_MONTH_POC]` | `legacy_keirin_month_poc` |
+| jrdb_runperf_smoke_issue.yml | `[JRDB_RUNPERF_SMOKE]` | `legacy_jrdb_runperf_smoke` |
+| racenote_semantic_author_research_v0_3.yml | `[RACENOTE_SEMANTIC_AUTHOR_V03]` | `legacy_racenote_semantic_author_v03` |
+| keirin_historical_annual_audit_issue.yml | `[KEIRIN_ANNUAL_AUDIT]` | `legacy_keirin_annual_audit` |
+| jrdb_retry403_test_issue.yml | `[JRDB_RETRY403_TEST]` | `legacy_jrdb_retry403_test` |
+| eval_ocr_chat.yml | `[EVAL_OCR_REQUEST]` | `legacy_eval_ocr_request` |
+| jrdb-race-review-acceptance.yml | `[JRDB_RACE_REVIEW_ACCEPTANCE]` | `legacy_jrdb_race_review_acceptance` |
+| racenote_schedule_issue.yml | `[RACENOTE_SCHEDULE_REQUEST]` | `legacy_racenote_schedule_request` |
+| keirin_crossyear_structure_audit_issue.yml | `[KEIRIN_CROSSYEAR_STRUCTURE_AUDIT]` | `legacy_keirin_crossyear_structure_audit` |
+| jrdb_analysis_parquet_canonical_issue.yml | `[JRDB_ANALYSIS_PARQUET_CANONICAL]` | `legacy_jrdb_analysis_parquet_canonical` |
+| racenote_gen0_3_realdata_author.yml | `[RACENOTE_GEN03_AUTHOR]` | `legacy_racenote_gen03_author` |
+| gpt_git_binary_read_issue.yml | `[gpt-git-binary-read]` | `legacy_gpt_git_binary_read` |
+| jrdb_newspaper_poc_issue.yml | `[JRDB_NEWSPAPER_POC_REQUEST]` | `legacy_jrdb_newspaper_poc_request` |
+
+## Remaining 45 legacy workflows
+
+These retain their existing triggers until individual compatibility/lifecycle review. A skipped run is not evidence that a workflow can be deleted. Prioritize production dependency paths; do not blindly remove active triggers. Any complete retirement needs documented replacement/usage evidence. Mixed event, multiple job, payload context, secrets, repository writes, Pages/releases, and compatibility fallbacks need separate targeted checks.
+
+| Workflow | Prefix(es) | Review reason |
+|---|---|---|
+| keibailuka_historical_chat.yml | `[KEIBAILUKA_HISTORICAL_REQUEST]`, `[KEIBAILUKA_ANALYSIS_REQUEST]` | multiple jobs; multiple/exact/nonstandard title |
+| jrdb_ability_snapshot_audit_issue.yml | `[JRDB_ABILITY_SNAPSHOT_AUDIT]` | external secrets |
+| keirin_historical_10y_backfill_issue.yml | `[KEIRIN_10Y_BACKFILL]` | multiple jobs |
+| jrdb_newspaper_kensho_merge_issue.yml | `[JRDB_NEWSPAPER_KENSHO_MERGE_REQUEST]` | write permissions |
+| racenote_btday_freeze_runner_temp.yml | `[RACENOTE_FREEZE_RUNNER_SMOKE]` | historical/one-off lifecycle review |
+| jrdb_newspaper_external_merge_issue.yml | `[JRDB_NEWSPAPER_EXTERNAL_MERGE_REQUEST]` | write permissions |
+| jrdb_ability_holdout_issue.yml | `[JRDB_ABILITY_HOLDOUT]` | external secrets |
+| jrdb_legacy_source_probe_issue.yml | `[JRDB_LEGACY_SOURCE_PROBE]` | external secrets |
+| data_storage_fallback_issue.yml | `[DATA_STORAGE_FALLBACK]` | external secrets |
+| jrdb_analysis_win5_migrate_issue.yml | `[JRDB_ANALYSIS_WIN5_MIGRATE]` | external secrets |
+| jrdb_runperf_holdout_issue.yml | `[JRDB_RUNPERF_HOLDOUT]` | external secrets |
+| racenote_v11p_repeat_settlement_issue.yml | `[RACENOTE_V11P_REPEAT_SETTLEMENT]` | write permissions |
+| gpt_git_update_issue.yml | `[gpt-git-update]` | write permissions |
+| jrdb_pwa_publish_data.yml | `[JRDB_PWA_DATA_PUBLISH]` | write permissions |
+| jrdb_post_race_refresh_issue.yml | `[JRDB_POST_RACE_REFRESH]` | external secrets |
+| jrdb_bac_duplicate_inspect_issue.yml | `[JRDB_BAC_DUP_INSPECT]` | external secrets |
+| jrdb_runperf_compare_issue.yml | `[JRDB_RUNPERF_COMPARE]` | external secrets |
+| jrdb_legacy_daily_annualize_issue.yml | `[JRDB_LEGACY_DAILY_ANNUALIZE_REQUEST]` | external secrets |
+| eval_jrdb_dataset_issue.yml | `[EVAL_JRDB_DATASET]` | external secrets |
+| jrdb_newspaper_skeleton_publish_issue.yml | `[JRDB_NEWSPAPER_SKELETON_PUBLISH_REQUEST]` | write permissions |
+| jrdb_pwa_redeploy_issue.yml | `[JRDB_PWA_REDEPLOY]` | write permissions |
+| jrdb_document_oneshot_20261015.yml | exact/nonstandard | multiple/exact/nonstandard title; event-context/manual compatibility; historical/one-off lifecycle review |
+| eval_media_chat.yml | `[EVAL_MEDIA_REQUEST]` | event-context/manual compatibility |
+| jrdb_post_race_parquet_dry_run_issue.yml | `[JRDB_POST_RACE_PARQUET_DRY_RUN]` | external secrets |
+| jrdb_runperf_audit_issue.yml | `[JRDB_RUNPERF_AUDIT]` | external secrets |
+| boatrace_pre_race_issue.yml | `[BOATRACE_PRE_RACE_REQUEST]` | event-context/manual compatibility |
+| jrdb_document_fetch_issue.yml | `[JRDB_DOCUMENT_FETCH]` | external secrets |
+| racenote_btday_0042_0043_temp.yml | `[RACENOTE_DAILY_BTDAY0042_0043]` | write permissions; historical/one-off lifecycle review |
+| jrdb_momotaro_newspaper_publish_issue.yml | `[MOMOTARO_NEWSPAPER_PUBLISH_REQUEST]` | write permissions |
+| jrdb_official_existing_ability_audit_issue.yml | `[JRDB_OFFICIAL_ABILITY_AUDIT]` | external secrets |
+| jrdb_pwa_fact_lite_publish.yml | `[JRDB_PWA_FACT_LITE_PUBLISH]` | write permissions; external secrets |
+| boatrace_results_chat.yml | `[BOATRACE_RESULTS_REQUEST]` | event-context/manual compatibility |
+| jrdb_historical_warehouse_family.yml | `[JRDB_WAREHOUSE_FAMILY]` | event-context/manual compatibility |
+| jrdb_analysis_parquet_shadow_issue.yml | `[JRDB_ANALYSIS_PARQUET_SHADOW]`, `[JRDB_ANALYSIS_V14_SHADOW]`, `[RACENOTE_TREND_SMOKE]` | external secrets; multiple jobs; multiple/exact/nonstandard title; event-context/manual compatibility |
+| jrdb_cha_duplicate_inspect_issue.yml | `[JRDB_CHA_DUP_INSPECT]` | external secrets |
+| jrdb_daily_403_probe_issue.yml | `[JRDB_DAILY_403_PROBE]` | external secrets |
+| jrdb_prerace_duplicate_inspect_issue.yml | `[JRDB_PRERACE_DUP_INSPECT]` | external secrets |
+| jrdb_ability_compare_issue.yml | `[JRDB_ABILITY_COMPARE]` | external secrets |
+| jrdb_ukc_availability_probe_issue.yml | `[JRDB_UKC_AVAILABILITY_PROBE]` | external secrets |
+| jrdb_debut_ability_snapshot_audit_issue.yml | `[JRDB_DEBUT_ABILITY_SNAPSHOT_AUDIT]` | external secrets |
+| jrdb_post_race_parquet_refresh_issue.yml | `[JRDB_POST_RACE_PARQUET_REFRESH]` | external secrets |
+| jrdb_debut_ability_coverage_issue.yml | `[JRDB_DEBUT_ABILITY_COVERAGE]` | external secrets |
+| racenote_v11p_settlement_issue.yml | `[RACENOTE_V11P_SETTLEMENT]` | write permissions |
+| maintenance_reclassify_stale_issues_20260917.yml | exact/nonstandard | multiple/exact/nonstandard title; historical/one-off lifecycle review |
+| racenote_gen0_3_realdata_prepare.yml | `[RACENOTE_GEN03_PREPARE]` | event-context/manual compatibility |
+
+## Verification
+
+- Read-only baseline API query: [Issue #2862](https://github.com/yukki0113/GPT/issues/2862), [Router run](https://github.com/yukki0113/GPT/actions/runs/51704404509).
+- Local YAML parse and structural comparison: 37 original business step sequences, permissions, job settings and existing concurrency preserved after normalizing Issue context replacement and verification guards.
+- Actual existing Router resolve script exercised offline: 111 title variants (bare prefix, legacy free-text and unique ID), all routed to correct target.
+- New github-script preflight executed against mock GitHub API: 481 cases, correct routed/manual requests accepted; wrong source/owner/title/request/workflow/number, closed issue, pull request, disallowed event rejected before outputs.
+- No production execution, branch deletion, historical run deletion or legacy workflow retirement in this wave.
+- Expected opened-Issue run records for unrelated smoke: 46 (Router + 45 legacy; previously 83), excluding target repository_dispatch run. Actual GitHub execution must confirm before claiming measured reduction.
+- Phase 3-A4 remains PARTIAL until remaining routes are safely classified/migrated and representative runtime verification completes.

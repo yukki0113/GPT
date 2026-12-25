@@ -136,6 +136,339 @@
       "owner_only": true,
       "request_id_pattern": "^[A-Za-z0-9._-]{1,80}$",
       "migration_status": "synthetic-smoke"
+    },
+    {
+      "prefix": "[KEIBAILUKA_SETTLEMENT_REQUEST]",
+      "event_type": "legacy_keibailuka_settlement_request",
+      "workflow": ".github/workflows/keibailuka_settlement_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_DAY_REQUEST]",
+      "event_type": "legacy_jrdb_newspaper_day_request",
+      "workflow": ".github/workflows/jrdb_newspaper_day_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_MARK_POLICY_V01]",
+      "event_type": "legacy_racenote_mark_policy_v01",
+      "workflow": ".github/workflows/racenote_mark_policy_research_v0_1.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_SEMANTIC_AUTHOR_V02]",
+      "event_type": "legacy_racenote_semantic_author_v02",
+      "workflow": ".github/workflows/racenote_semantic_author_research_v0_2.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_PWA_FACT_LITE_BUILD]",
+      "event_type": "legacy_jrdb_pwa_fact_lite_build",
+      "workflow": ".github/workflows/jrdb_pwa_fact_lite_build.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_FACT_LITE_DUAL_SHADOW]",
+      "event_type": "legacy_jrdb_fact_lite_dual_shadow",
+      "workflow": ".github/workflows/jrdb_fact_lite_dual_shadow_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_BETTING_AUDIT_REQUEST]",
+      "event_type": "legacy_racenote_betting_audit_request",
+      "workflow": ".github/workflows/racenote_betting_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_PWA_DELIVERY_AUDIT]",
+      "event_type": "legacy_jrdb_pwa_delivery_audit",
+      "workflow": ".github/workflows/jrdb_pwa_delivery_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_DEBUT_ABILITY_SMOKE]",
+      "event_type": "legacy_jrdb_debut_ability_smoke",
+      "workflow": ".github/workflows/jrdb_debut_ability_smoke_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_WAREHOUSE_RESEARCH_MATERIALIZE]",
+      "event_type": "legacy_jrdb_warehouse_research_materialize",
+      "workflow": ".github/workflows/jrdb_warehouse_research_materialize_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[NAR_BACKFILL_REQUEST]",
+      "event_type": "legacy_nar_backfill_request",
+      "workflow": ".github/workflows/nar_backfill_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_ARCHIVE_RESOLVE_TEST]",
+      "event_type": "legacy_racenote_archive_resolve_test",
+      "workflow": ".github/workflows/racenote_archive_resolver_test_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_ARCHIVE_TEST]",
+      "event_type": "legacy_racenote_archive_test",
+      "workflow": ".github/workflows/racenote_archive_test_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_TRAINING_STAGE2B_PARQUET]",
+      "event_type": "legacy_jrdb_training_stage2b_parquet",
+      "workflow": ".github/workflows/jrdb_training_stage2b_parquet_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_HISTORICAL_PROBE]",
+      "event_type": "legacy_keirin_historical_probe",
+      "workflow": ".github/workflows/keirin_historical_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_OFFICIAL_ABILITY_SMOKE]",
+      "event_type": "legacy_jrdb_official_ability_smoke",
+      "workflow": ".github/workflows/jrdb_official_existing_ability_smoke_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_SEMANTIC_PAIRWISE_V02]",
+      "event_type": "legacy_racenote_semantic_pairwise_v02",
+      "workflow": ".github/workflows/racenote_semantic_pairwise_research_v0_2.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_GEN0_G001_MANIFEST]",
+      "event_type": "legacy_racenote_gen0_g001_manifest",
+      "workflow": ".github/workflows/racenote_gen0_g001_manifest_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_GEN0_RESULT_ACQUIRE]",
+      "event_type": "legacy_racenote_gen0_result_acquire",
+      "workflow": ".github/workflows/racenote_gen0_result_acquire_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_CURRENT_AUDIT]",
+      "event_type": "legacy_jrdb_newspaper_current_audit",
+      "workflow": ".github/workflows/jrdb_newspaper_current_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_RACELIST_PROBE]",
+      "event_type": "legacy_keirin_racelist_probe",
+      "workflow": ".github/workflows/keirin_historical_racelist_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_GEN03_DAY_AUTHOR]",
+      "event_type": "legacy_racenote_gen03_day_author",
+      "workflow": ".github/workflows/racenote_gen0_3_day_author.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_STRUCTURE_PROBE]",
+      "event_type": "legacy_keirin_structure_probe",
+      "workflow": ".github/workflows/keirin_historical_structure_probe_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIBAILUKA_SHADOW_REQUEST]",
+      "event_type": "legacy_keibailuka_shadow_request",
+      "workflow": ".github/workflows/keibailuka_shadow_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_MONTH_POC]",
+      "event_type": "legacy_keirin_month_poc",
+      "workflow": ".github/workflows/keirin_historical_month_poc_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_RUNPERF_SMOKE]",
+      "event_type": "legacy_jrdb_runperf_smoke",
+      "workflow": ".github/workflows/jrdb_runperf_smoke_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_SEMANTIC_AUTHOR_V03]",
+      "event_type": "legacy_racenote_semantic_author_v03",
+      "workflow": ".github/workflows/racenote_semantic_author_research_v0_3.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_ANNUAL_AUDIT]",
+      "event_type": "legacy_keirin_annual_audit",
+      "workflow": ".github/workflows/keirin_historical_annual_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_RETRY403_TEST]",
+      "event_type": "legacy_jrdb_retry403_test",
+      "workflow": ".github/workflows/jrdb_retry403_test_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[EVAL_OCR_REQUEST]",
+      "event_type": "legacy_eval_ocr_request",
+      "workflow": ".github/workflows/eval_ocr_chat.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_RACE_REVIEW_ACCEPTANCE]",
+      "event_type": "legacy_jrdb_race_review_acceptance",
+      "workflow": ".github/workflows/jrdb-race-review-acceptance.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_SCHEDULE_REQUEST]",
+      "event_type": "legacy_racenote_schedule_request",
+      "workflow": ".github/workflows/racenote_schedule_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[KEIRIN_CROSSYEAR_STRUCTURE_AUDIT]",
+      "event_type": "legacy_keirin_crossyear_structure_audit",
+      "workflow": ".github/workflows/keirin_crossyear_structure_audit_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_ANALYSIS_PARQUET_CANONICAL]",
+      "event_type": "legacy_jrdb_analysis_parquet_canonical",
+      "workflow": ".github/workflows/jrdb_analysis_parquet_canonical_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[RACENOTE_GEN03_AUTHOR]",
+      "event_type": "legacy_racenote_gen03_author",
+      "workflow": ".github/workflows/racenote_gen0_3_realdata_author.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[gpt-git-binary-read]",
+      "event_type": "legacy_gpt_git_binary_read",
+      "workflow": ".github/workflows/gpt_git_binary_read_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_POC_REQUEST]",
+      "event_type": "legacy_jrdb_newspaper_poc_request",
+      "workflow": ".github/workflows/jrdb_newspaper_poc_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave1"
     }
   ]
 }
