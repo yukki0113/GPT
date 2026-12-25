@@ -703,6 +703,105 @@
       "owner_only": true,
       "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
       "migration_status": "phase3-a4-wave2"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_EXTERNAL_MERGE_REQUEST]",
+      "event_type": "legacy_jrdb_newspaper_external_merge_request",
+      "workflow": ".github/workflows/jrdb_newspaper_external_merge_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[RACENOTE_DAILY_BTDAY0042_0043]",
+      "event_type": "legacy_racenote_daily_btday0042_0043",
+      "workflow": ".github/workflows/racenote_btday_0042_0043_temp.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_SKELETON_PUBLISH_REQUEST]",
+      "event_type": "legacy_jrdb_newspaper_skeleton_publish_request",
+      "workflow": ".github/workflows/jrdb_newspaper_skeleton_publish_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[RACENOTE_V11P_REPEAT_SETTLEMENT]",
+      "event_type": "legacy_racenote_v11p_repeat_settlement",
+      "workflow": ".github/workflows/racenote_v11p_repeat_settlement_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[JRDB_PWA_REDEPLOY]",
+      "event_type": "legacy_jrdb_pwa_redeploy",
+      "workflow": ".github/workflows/jrdb_pwa_redeploy_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[JRDB_PWA_DATA_PUBLISH]",
+      "event_type": "legacy_jrdb_pwa_data_publish",
+      "workflow": ".github/workflows/jrdb_pwa_publish_data.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[JRDB_PWA_FACT_LITE_PUBLISH]",
+      "event_type": "legacy_jrdb_pwa_fact_lite_publish",
+      "workflow": ".github/workflows/jrdb_pwa_fact_lite_publish.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[MOMOTARO_NEWSPAPER_PUBLISH_REQUEST]",
+      "event_type": "legacy_momotaro_newspaper_publish_request",
+      "workflow": ".github/workflows/jrdb_momotaro_newspaper_publish_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[JRDB_NEWSPAPER_KENSHO_MERGE_REQUEST]",
+      "event_type": "legacy_jrdb_newspaper_kensho_merge_request",
+      "workflow": ".github/workflows/jrdb_newspaper_kensho_merge_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[RACENOTE_V11P_SETTLEMENT]",
+      "event_type": "legacy_racenote_v11p_settlement",
+      "workflow": ".github/workflows/racenote_v11p_settlement_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
+    },
+    {
+      "prefix": "[gpt-git-update]",
+      "event_type": "legacy_gpt_git_update",
+      "workflow": ".github/workflows/gpt_git_update_issue.yml",
+      "enabled": true,
+      "owner_only": true,
+      "request_id_pattern": "^[^\\x00-\\x1F\\x7F]{0,256}$",
+      "migration_status": "phase3-a4-wave3"
     }
   ]
 }

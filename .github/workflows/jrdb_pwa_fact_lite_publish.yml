@@ -1,8 +1,15 @@
 name: JRDB PWA Fact Lite Publish
 
+run-name: ${{ github.event.client_payload.title || format('Manual request {0}', inputs.issue_number) }}
 on:
-  issues:
-    types: [opened]
+  repository_dispatch:
+    types: [legacy_jrdb_pwa_fact_lite_publish]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing open owner request Issue number
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -18,10 +25,62 @@ env:
 
 jobs:
   publish:
-    if: startsWith(github.event.issue.title, '[JRDB_PWA_FACT_LITE_PUBLISH]')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'repository_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.event.client_payload.source == 'issue_router' &&
+      github.event.client_payload.issue_actor == 'yukki0113' &&
+      github.event.client_payload.target_workflow == '.github/workflows/jrdb_pwa_fact_lite_publish.yml' &&
+      (startsWith(github.event.client_payload.title, '[JRDB_PWA_FACT_LITE_PUBLISH]'))) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yukki0113'))
     runs-on: ubuntu-latest
 
     steps:
+      - name: Resolve and validate routed request Issue
+        id: router_request
+        uses: actions/github-script@v7
+        env:
+          ROUTER_EXPECTED_PREFIXES: '["[JRDB_PWA_FACT_LITE_PUBLISH]"]'
+          ROUTER_EXPECTED_WORKFLOW: '.github/workflows/jrdb_pwa_fact_lite_publish.yml'
+          MANUAL_ISSUE_NUMBER: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const prefixes = JSON.parse(process.env.ROUTER_EXPECTED_PREFIXES);
+            const workflow = process.env.ROUTER_EXPECTED_WORKFLOW;
+            const payload = context.payload.client_payload || {};
+            const ensure = (ok, msg) => { if (!ok) throw new Error(msg); };
+            const routed = context.eventName === 'repository_dispatch';
+            const manual = context.eventName === 'workflow_dispatch';
+            ensure(routed || manual, 'Unexpected trigger');
+            const raw = routed ? payload.issue_number : process.env.MANUAL_ISSUE_NUMBER;
+            const prefix = routed && typeof payload.title === 'string'
+              ? prefixes.find(value => payload.title.startsWith(value))
+              : prefixes[0];
+            ensure(prefixes.includes(prefix), 'Unexpected request prefix');
+            ensure(/^[1-9][0-9]*$/.test(String(raw)), 'Invalid Issue number');
+            const number = Number(raw);
+            ensure(Number.isSafeInteger(number), 'Invalid Issue number');
+            if (routed) {
+              ensure(context.actor === 'github-actions[bot]' && typeof raw === 'number' && payload.source === 'issue_router' &&
+                payload.router_version === '1.0' && payload.issue_actor === 'yukki0113' &&
+                payload.target_workflow === workflow &&
+                Number.isSafeInteger(payload.router_run_id) && payload.router_run_id > 0,
+                'Invalid Router payload');
+              ensure(typeof payload.title === 'string' && payload.title.startsWith(prefix) &&
+                payload.request_id === payload.title.slice(prefix.length).trim(),
+                'Invalid Router request identity');
+            } else {
+              ensure(context.actor === 'yukki0113', 'Manual invocation is owner-only');
+            }
+            const {data: issue} = await github.rest.issues.get({...context.repo, issue_number: number});
+            ensure(issue.number === number && issue.state === 'open' && !issue.pull_request &&
+              issue.user?.login === 'yukki0113' && typeof issue.title === 'string' &&
+              issue.title.startsWith(prefix), 'Open owner request Issue required');
+            ensure(!routed || issue.title === payload.title, 'Issue title changed since dispatch');
+            core.setOutput('number', String(number));
+            core.setOutput('title', issue.title);
+            core.setOutput('body', issue.body || '');
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -33,7 +92,7 @@ jobs:
       - name: Parse request
         shell: bash
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ steps.router_request.outputs.body }}
         run: |
           set -euo pipefail
           mkdir -p .fact_publish
@@ -375,10 +434,10 @@ jobs:
           PY
 
       - name: Close successful request
-        if: success()
+        if: ${{ steps.router_request.outcome == 'success' && (success()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
         shell: bash
         run: |
           gh issue comment "$ISSUE_NUMBER" \
@@ -387,10 +446,10 @@ jobs:
           gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
 
       - name: Report failure
-        if: failure()
+        if: ${{ steps.router_request.outcome == 'success' && (failure()) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ steps.router_request.outputs.number }}
         shell: bash
         run: |
           gh issue comment "$ISSUE_NUMBER" \

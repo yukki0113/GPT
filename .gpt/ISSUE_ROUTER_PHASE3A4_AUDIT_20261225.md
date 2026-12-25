@@ -176,3 +176,29 @@ Baseline: `1211ab101912d6efc84aa5bcc19ffc6484d97f77`. Reviewed all 24 remaining 
 - [Target 51709621832](https://github.com/yukki0113/GPT/actions/runs/51709621832) success/attempt 1 at wave 2 head, [RunPerf RESULT](https://github.com/yukki0113/GPT/issues/2864#issuecomment-8053467871) PASS, Issue closed/completed automatically.
 - 61/82 old direct workflows migrated, 21 remain. Issue-event fan-out reduction 61/83 (73.5%). Wave 2 representative routing/fan-out PASS. Existing regression suite PASS. New 24 credential-consuming business workflows and manual fallback were not executed live; their transport/guard behavior was locally tested with mock data and their unchanged bindings verified. No external authenticated requests, actual race-data acquisition or publication for test.
 - Phase 3-A4 overall PARTIAL. Next wave: 11 extra-write-permission workflows, then 10 special or one-off workflows. Phase 3-A5 not started.
+
+## Phase 3-A4-3 — Additional write-permission workflows (wave 3)
+
+Baseline: `0569ba317e78e061721bb85a1833df6866486d40`. Migrate 11 workflow files / 11 existing prefixes / 11 jobs. No publication, settlement, Git update request, Pages redeploy, data acquisition, or one-off reproduction is intentionally executed as a test. Existing owner-only gates retained; previously prefix-only PWA data publish, Fact Lite publish, and BTDAY temp become owner-only. The repository policy's manual fallback requires an explicit existing open owner Issue and owner actor on main. This is a new owner-only recovery entry, not a second automatic trigger. Existing permission scopes, deployment environments, release and commit operations, job-level and workflow-level concurrency are unchanged; three previously unconstrained workflows gain per-Issue serialization. All steps, including unconditional/failure handlers, are gated by validated Issue identity. No new secret scope.
+
+| Workflow | Prefix | Event |
+|---|---|---|
+| jrdb_newspaper_external_merge_issue.yml | `[JRDB_NEWSPAPER_EXTERNAL_MERGE_REQUEST]` | `legacy_jrdb_newspaper_external_merge_request` |
+| racenote_btday_0042_0043_temp.yml | `[RACENOTE_DAILY_BTDAY0042_0043]` | `legacy_racenote_daily_btday0042_0043` |
+| jrdb_newspaper_skeleton_publish_issue.yml | `[JRDB_NEWSPAPER_SKELETON_PUBLISH_REQUEST]` | `legacy_jrdb_newspaper_skeleton_publish_request` |
+| racenote_v11p_repeat_settlement_issue.yml | `[RACENOTE_V11P_REPEAT_SETTLEMENT]` | `legacy_racenote_v11p_repeat_settlement` |
+| jrdb_pwa_redeploy_issue.yml | `[JRDB_PWA_REDEPLOY]` | `legacy_jrdb_pwa_redeploy` |
+| jrdb_pwa_publish_data.yml | `[JRDB_PWA_DATA_PUBLISH]` | `legacy_jrdb_pwa_data_publish` |
+| jrdb_pwa_fact_lite_publish.yml | `[JRDB_PWA_FACT_LITE_PUBLISH]` | `legacy_jrdb_pwa_fact_lite_publish` |
+| jrdb_momotaro_newspaper_publish_issue.yml | `[MOMOTARO_NEWSPAPER_PUBLISH_REQUEST]` | `legacy_momotaro_newspaper_publish_request` |
+| jrdb_newspaper_kensho_merge_issue.yml | `[JRDB_NEWSPAPER_KENSHO_MERGE_REQUEST]` | `legacy_jrdb_newspaper_kensho_merge_request` |
+| racenote_v11p_settlement_issue.yml | `[RACENOTE_V11P_SETTLEMENT]` | `legacy_racenote_v11p_settlement` |
+| gpt_git_update_issue.yml | `[gpt-git-update]` | `legacy_gpt_git_update` |
+
+### Local validation
+
+- YAML parse, exact normalized comparison of all 117 existing steps in 11 jobs, permissions, environment, existing concurrency, business commands and secret references (one secret-bearing step). PASS.
+- Actual existing Router resolver offline: 33 title variants; executable GitHub-script mock: 165 accepted/rejected cases (including actor and owner mismatch, target mismatch, closed/changed Issue, forged trigger). PASS. No live write operations in these tests.
+- Registry: 78 entries retained, 11 appended, 89 prefixes / 86 distinct targets. Expected Issue records: 11 (Router 1 + 10 remaining legacy), separate repository_dispatch target. No Router core change.
+- Before deployment: main matches baseline; returned in-progress and queued pages contained no affected workflow (one unrelated queued repository_dispatch run).
+- Runtime evidence pending representative synthetic smoke only. All 11 write-capable business paths and manual fallback remain unverified in live execution. Phase 3-A4 remains PARTIAL; 10 special/one-off workflows remain. Phase 3-A5 not started.
